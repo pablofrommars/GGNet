@@ -51,13 +51,19 @@ public static partial class BuilderExtensions
 	/// <param name="start">Window start; null keeps the data-driven bound.</param>
 	/// <param name="end">Window end; null keeps the data-driven bound.</param>
 	/// <param name="formatter">Break-label formatter; defaults to invariant H:mm:ss in UTC.</param>
+	/// <param name="timezone">Tzdb time zone id whose calendar the breaks follow: minutes, hours, days and weeks fall on local boundaries, across daylight-saving changes too. Null takes the zone of an <c>InstantFormatter</c> passed as <paramref name="formatter"/>, else UTC.</param>
 	public static PlotContext<T, Instant, TY> Scale_X_Instant<T, TY>(
 	  this PlotContext<T, Instant, TY> context,
 	  Instant? start = null, Instant? end = null,
-	  IFormatter<Instant>? formatter = null)
+	  IFormatter<Instant>? formatter = null,
+	  string? timezone = null)
 	  where TY : struct
 	{
-		context.Positions.X.Factory = () => new InstantPosition(start, end, formatter);
+		var zone = timezone is null
+			? null
+			: DateTimeZoneProviders.Tzdb.GetZoneOrNull(timezone) ?? throw new GGNetUserException($"Unknown time zone '{timezone}': use a tzdb id such as Europe/Stockholm");
+
+		context.Positions.X.Factory = () => new InstantPosition(start, end, formatter, zone);
 
 		return context;
 	}

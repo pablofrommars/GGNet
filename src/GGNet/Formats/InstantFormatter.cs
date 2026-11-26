@@ -13,5 +13,7 @@ public sealed class InstantFormatter(string format, string timezone = "UTC", Cul
 		: ZonedDateTimePattern.CreateWithInvariantCulture(format, null).WithCulture(culture);
 	private readonly DateTimeZone timezone = DateTimeZoneProviders.Tzdb[timezone];
 
+	internal DateTimeZone Zone => timezone;
+
 	public string Format(Instant value) => pattern.Format(value.InZone(timezone));
 }

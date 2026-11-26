@@ -26,7 +26,13 @@ Scale_Y_Discrete( /* same over TY, minus titles */ )
 
 Scale_X_Discrete_Date(...)      // LocalDate axis, day/month tick labeling
 Scale_X_Discrete_DateTime(...)  // LocalDateTime axis
-Scale_X_Instant(Instant? start = null, Instant? end = null, IFormatter<Instant>? formatter = null)
+Scale_X_Instant(Instant? start = null, Instant? end = null, IFormatter<Instant>? formatter = null,
+    string? timezone = null)
+    // breaks fall on local calendar boundaries (1/5/15 min, 1/3/6 h, day, week) in `timezone`
+    // (a tzdb id; null → the InstantFormatter's zone, else UTC), correct across daylight saving
+    // no formatter: labels follow the span — HH:mm under a day, MMM d from a day up — and a view
+    //   that crosses local midnight gains a date line under the times (class x-break-title)
+    // with a formatter: every break is labelled by it, and there is no date line
 
 Scale_Longitude((double? min, double? max)? limits = null)   // default (-180, 180), degree labels
 Scale_Latitude((double? min, double? max)? limits = null)    // default (-90, 90); context or panel
@@ -65,7 +71,7 @@ Palettes: pass explicit `string[]`, or use `Colors` (including `Colors.Brewer` C
 
 ## Formatters
 
-`IFormatter<T>` is the only formatting concept (no `format:`/`timezone:` strings): `DoubleFormatter("N2")`, `InstantFormatter`, `Standard<T>`, `Labeller`/`DiscreteLabeller`, `Longitude`/`Latitude`. When you transform an axis (`_Log10`, `_Sqrt`), keep the formatter honest — ticks show data values, the transform changes spacing.
+`IFormatter<T>` is the only formatting concept (no `format:` strings; `timezone:` on `Scale_X_Instant` names the calendar for breaks, not a label format): `DoubleFormatter("N2")`, `InstantFormatter`, `Standard<T>`, `Labeller`/`DiscreteLabeller`, `Longitude`/`Latitude`. When you transform an axis (`_Log10`, `_Sqrt`), keep the formatter honest — ticks show data values, the transform changes spacing.
 
 ## Facets & composition
 

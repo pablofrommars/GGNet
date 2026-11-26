@@ -4,6 +4,9 @@ public class PreviewClippingTests : BunitContext
 {
 	private sealed record P(double X, double Y, string Group);
 
+	private static double Number(AngleSharp.Dom.IElement element, string attribute)
+		=> double.Parse(element.GetAttribute(attribute)!, System.Globalization.CultureInfo.InvariantCulture);
+
 	[Fact]
 	public void EachFacetKeepsThePreviewInsideItsOwnUntransformedClip()
 	{
@@ -43,7 +46,14 @@ public class PreviewClippingTests : BunitContext
 			outer.TagName.Should().Be("g");
 			outer.HasAttribute("transform").Should().BeFalse();
 			target.HasAttribute("clip-path").Should().BeFalse();
-			inner.GetAttribute("clip-path").Should().Be(clip);
+			// The marks' own clip travels with the preview, so it reaches one plot area beyond each edge.
+			var marks = cut.Find($"clipPath[id='{clipId[..^"-area".Length]}-marks'] rect");
+
+			inner.GetAttribute("clip-path").Should().Be($"url(#{clipId[..^"-area".Length]}-marks)");
+			Number(marks, "x").Should().Be(Number(panel, "x") - Number(panel, "width"));
+			Number(marks, "y").Should().Be(Number(panel, "y") - Number(panel, "height"));
+			Number(marks, "width").Should().Be(3 * Number(panel, "width"));
+			Number(marks, "height").Should().Be(3 * Number(panel, "height"));
 			outer.QuerySelector("rect.panel").Should().BeNull();
 
 			foreach (var attribute in new[] { "x", "y", "width", "height" })

@@ -60,6 +60,24 @@ Automatic area ranges include their drawn baseline, which is zero in transformed
 
 In Blazor, changing `Context`, `Width`, or `Height` requests a refresh in both interactive modes and preserves view windows when resizing. `Static` retains its initial frame. A context may be reused sequentially after headless export; use separate contexts for concurrently mounted plots.
 
+### Long time series
+
+A month of per-minute samples is 43,200 points a layer. Three things keep such a chart the size of its panel instead of the size of its data:
+
+```csharp
+PlotContext.Build(samples, s => s.At, s => s.Temperature)
+	.Scale_X_Instant(timezone: "Europe/Stockholm")
+	.Panel(p => p.Geom_Line(), height: 0.75)
+	.Panel(p => p.Geom_Bar(samples, s => s.At, s => s.Cooling ? 1.0 : 0.0, runs: true), height: 0.25)
+	.Style();
+```
+
+- **Lines, areas and ribbons are thinned as they are drawn.** Where more than four consecutive points fall in one pixel column of the plot area, the first, lowest, highest and last are drawn, so peaks and threshold crossings survive at the resolution of the screen. A long stretch outside the view keeps the one point next to it, so the line still runs off the edge; an interactive plot draws one plot-area width beyond each edge, and a pan preview shows it. There is no parameter: a chart with fewer points than that is drawn exactly as before, and so is every polar plot. Thinning is redone for every view and every refresh. Readings, crosshair markers and keyboard steps use every sample.
+- **`runs: true` on `Geom_Bar` draws state, not samples.** Consecutive samples with the same value and fill become one rectangle, from the first sample's left edge to the last one's right edge: a relay that switched 240 times in a month costs 481 rectangles, not 43,200. A gap in the data does not end a run. Event handlers and the tooltip act for a run's first sample. Under `Dodge`, samples merge only where each position holds a single bar. `inspect:` reads the samples themselves, so `Containing` and `Step` report the same value at any x with or without `runs:`.
+- **`Scale_X_Instant` follows the calendar.** Breaks fall on local boundaries in `timezone:` (a tzdb id; without it the zone of an `InstantFormatter` passed as `formatter:`, else UTC): every 1, 5 or 15 minutes, every 1, 3 or 6 hours, every day, or every Monday, whichever is the finest that keeps the axis readable. They stay on the local clock across a daylight-saving change, half-hour ones included, and a date the zone skipped gets no break. Without `formatter:` the labels follow the span: times of day (`14:30`) while the breaks are finer than a day, dates (`Nov 9`) from a day up, and a view that crosses local midnight gains a line of dates under the times. With `formatter:` every break is labelled by it and there is no date line. The crosshair's x label reads in the same zone when `timezone:` is given without a `formatter:`.
+
+What is not thinned: polar plots, every geom other than those three, `Geom_Point`, the per-point hit targets a line gets from `onclick`, `onmouseover` or `tooltip`, and bars without `runs:`. Each refresh still reads the whole source; throttle refreshes of a large live source to the rate at which it changes.
+
 ### Overview and detail charts
 
 GGNet does not maximize a panel or switch between compositions. A page that shows an overview and opens a related detail chart builds two plots and owns which one is showing. Three primitives make the hand-over explicit:
@@ -295,7 +313,7 @@ Statistics run over the whole source (per group when grouped). Stats that would 
 |-|-|-|-|-|-|
 | `Geom_Point` | `x`, `y` | `sizeBy`, `colorBy` | `size`, `color`, `opacity` | ✓ | ✓ |
 | `Geom_Line` | `x`, `y` | `colorBy`, `lineTypeBy` | `strokeWidth`, `color`, `opacity`, `lineType`, `piecewise` | ✓ | ✓ |
-| `Geom_Bar` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`, `position`, `width` | ✓ | ✓ |
+| `Geom_Bar` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`, `position`, `width`, `runs` | ✓ | ✓ |
 | `Geom_Area` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `position` | ✓ | ✓ |
 | `Geom_Ribbon` | `x`, `ymin`, `ymax` | `fillBy` | `fill`, `fillOpacity` | ✓ | ✓ |
 | `Geom_ErrorBar` | `x`, `y`, `ymin`, `ymax` | `colorBy` | `strokeWidth`, `color`, `opacity`, `lineType`, `radius`, `position` | ✓ | ✓ |

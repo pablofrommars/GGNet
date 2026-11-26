@@ -21,6 +21,8 @@ public partial class Area<T, TX, TY> : ComponentBase
 	[Parameter]
 	public required string Clip { get; init; }
 
+	private double Margin => (Coord as Panel<T, TX, TY>)?.Plot.Interactivity is null ? 0.0 : PreviewMargin.Extent * Zone.Width;
+
 	private readonly RenderFragment renderShapes;
 
 	public Area()

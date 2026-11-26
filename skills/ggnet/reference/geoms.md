@@ -42,12 +42,16 @@ Geom_Point(x?, y?, IAestheticMapping<T,double>? sizeBy, IAestheticMapping<T,stri
 Geom_Line(x?, y?, colorBy?, IAestheticMapping<T,LineType>? lineTypeBy, events…,
     double strokeWidth = 1.07, string color = "#23d0fc", double opacity = 1.0,
     LineType lineType = Solid, …, bool piecewise = false)
+    // dense series are thinned when drawn: where more than four consecutive points share a pixel
+    // column, the first, lowest, highest and last are kept (also Geom_Area and Geom_Ribbon outlines)
 
 Geom_Bar(x?, y?, fillBy?, events…, string fill = "#23d0fc", double fillOpacity = 1.0,
     string strokeColor = "inherit", double strokeOpacity = 1.0, double strokeWidth = 0.0,
     PositionAdjustment position = PositionAdjustment.Stack,   // ← Stack by default!
     // Stack: negative values pile downward from the baseline; the axis covers both directions
-    double width = 0.9, bool animation = false, …)
+    double width = 0.9, bool animation = false, …, bool runs = false)
+    // runs: consecutive samples with the same value and fill draw as ONE rectangle (on/off state
+    // over time); events and tooltip act for a run's first sample; readings are unaffected
 
 Geom_Area(x?, y?, fillBy?, events…, string fill = "#23d0fc", double fillOpacity = 1.0,
     PositionAdjustment position = PositionAdjustment.Identity, …)

@@ -8,7 +8,7 @@ internal static class ShapeComposer
 {
 	private static readonly ObjectPool<StringBuilder> pool = new DefaultObjectPoolProvider().CreateStringBuilderPool();
 
-	public static List<ScreenPrimitive> Compose(IReadOnlyList<IGeom> geoms, ICoord coord, Zone zone)
+	public static List<ScreenPrimitive> Compose(IReadOnlyList<IGeom> geoms, ICoord coord, Zone zone, double margin = 0.0, bool cartesian = true)
 	{
 		var scene = new List<ScreenPrimitive>();
 
@@ -25,8 +25,8 @@ internal static class ShapeComposer
 					Circle circle => ComposeCircle(scene, coord, circle, circle),
 					Line line => ComposeLine(scene, coord, line, line),
 					Rectangle rectangle => ComposeRectangle(scene, coord, rectangle, rectangle),
-					Shapes.Area area => ComposeArea(scene, coord, area),
-					Shapes.Path path => ComposePath(scene, coord, path),
+					Shapes.Area area => ComposeArea(scene, coord, area, cartesian && geom.Thinned, zone.X - margin, zone.X + zone.Width + margin),
+					Shapes.Path path => ComposePath(scene, coord, path, cartesian && geom.Thinned, zone.X - margin, zone.X + zone.Width + margin),
 					Polygon polygon => ComposePolygon(scene, coord, polygon, polygon),
 					MultiPolygon multi => ComposeMultiPolygon(scene, coord, multi, multi),
 					Text text => ComposeText(scene, coord, text),
@@ -106,7 +106,7 @@ internal static class ShapeComposer
 		return true;
 	}
 
-	private static bool ComposeArea(List<ScreenPrimitive> scene, ICoord coord, Shapes.Area area)
+	private static bool ComposeArea(List<ScreenPrimitive> scene, ICoord coord, Shapes.Area area, bool thin, double left, double right)
 	{
 		if (area.Points.Count == 0)
 		{
@@ -116,30 +116,27 @@ internal static class ShapeComposer
 		var sb = pool.Get();
 		try
 		{
-			var (x, _, ymax) = area.Points[0];
-
-			var (px, py) = coord.Project(x, ymax);
-
-			sb.Append(CultureInfo.InvariantCulture, $"M {px} {py}");
-
-			for (var j = 1; j < area.Points.Count; j++)
-			{
-				(x, _, ymax) = area.Points[j];
-
-				(px, py) = coord.Project(x, ymax);
-
-				sb.Append(CultureInfo.InvariantCulture, $" L {px} {py}");
-			}
+			var thinner = new PathThinner(sb, thin, left, right, "M ");
 
 			for (var j = 0; j < area.Points.Count; j++)
 			{
-				double ymin;
-				(x, ymin, _) = area.Points[area.Points.Count - j - 1];
+				var (x, _, ymax) = area.Points[j];
+				var (px, py) = coord.Project(x, ymax);
 
-				(px, py) = coord.Project(x, ymin);
-
-				sb.Append(CultureInfo.InvariantCulture, $" L {px} {py}");
+				thinner.Add(px, py);
 			}
+
+			thinner.Flush();
+
+			for (var j = area.Points.Count - 1; j >= 0; j--)
+			{
+				var (x, ymin, _) = area.Points[j];
+				var (px, py) = coord.Project(x, ymin);
+
+				thinner.Add(px, py);
+			}
+
+			thinner.Flush();
 
 			sb.Append(" Z");
 
@@ -154,7 +151,7 @@ internal static class ShapeComposer
 		return true;
 	}
 
-	private static bool ComposePath(List<ScreenPrimitive> scene, ICoord coord, Shapes.Path path)
+	private static bool ComposePath(List<ScreenPrimitive> scene, ICoord coord, Shapes.Path path, bool thin, double left, double right)
 	{
 		if (path.Points.Count == 0)
 		{
@@ -164,7 +161,7 @@ internal static class ShapeComposer
 		var sb = pool.Get();
 		try
 		{
-			var M = true;
+			var thinner = new PathThinner(sb, thin, left - path.Aesthetic.StrokeWidth, right + path.Aesthetic.StrokeWidth);
 
 			for (var j = 0; j < path.Points.Count; j++)
 			{
@@ -172,17 +169,17 @@ internal static class ShapeComposer
 
 				if (double.IsNaN(y))
 				{
-					M = true;
+					thinner.Lift();
 				}
 				else
 				{
 					var (px, py) = coord.Project(x, y);
 
-					sb.Append(CultureInfo.InvariantCulture, $"{(M ? " M " : " L ")}{px} {py}");
-
-					M = false;
+					thinner.Add(px, py);
 				}
 			}
+
+			thinner.Flush();
 
 			scene.Add(new ScreenStroke(
 				sb.ToString(),

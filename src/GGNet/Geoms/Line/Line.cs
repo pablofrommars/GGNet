@@ -58,6 +58,8 @@ internal sealed partial class Line<T, TX, TY> : Geom<T, TX, TY>
 
 	public required Elements.Line Aesthetic { get; set; }
 
+	public override bool Thinned => true;
+
 	public override void Init<T1>(Panel<T1, TX, TY> panel, Facet<T1>? facet)
 	{
 		base.Init(panel, facet);

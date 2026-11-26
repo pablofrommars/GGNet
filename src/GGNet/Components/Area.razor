@@ -11,7 +11,7 @@
 @code {
     private void RenderShapes(RenderTreeBuilder __builder)
     {
-        var scene = ShapeComposer.Compose(Panel.Geoms, Coord, Zone);
+        var scene = ShapeComposer.Compose(Panel.Geoms, Coord, Zone, Margin, Panel.Data.CoordSystem == CoordSystem.Cartesian);
 
         @* One scene-level clip: circles position via a wrapper transform, so a
            per-circle clip-path would shift with each mark — the group clips

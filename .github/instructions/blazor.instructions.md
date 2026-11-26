@@ -102,6 +102,8 @@ The default is server-side. `InteractiveRenderModeHandler` runs a `System.Thread
 - **Every JS call catches** `JSDisconnectedException`, `ObjectDisposedException`, and `TaskCanceledException` — a disconnected circuit is normal, not exceptional.
 - On the JS side, listeners are registered against an `AbortController` signal and torn down by the module's `dispose(id)`.
 
+On a plot with `Interactivity` the marks are clipped twice. The group around the pan target carries the panel's `-area` clip and never moves. The marks inside the target carry a `-marks` clip, `PreviewMargin.Extent` plot areas wider on every side: a clip on an element inside the translated target travels with the preview, so a clip the size of the plot area would hide exactly the strip a pan exposes. Lines, areas and ribbons are composed with the same margin (rendering guide §1), which is what a preview then shows. Without `Interactivity` there is one clip and the markup is unchanged.
+
 Mouse and pen pan keep one owning pointer and use the stationary capture element's CTM, with
 4 px / 6 px recognition thresholds. Their trailing drag click is suppressed and linked panels
 preview shared axes. Touch is routed through one plot-scoped coordinator, not the mouse pan

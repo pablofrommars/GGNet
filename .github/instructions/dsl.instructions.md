@@ -25,7 +25,7 @@ How it is wired (know this before editing the surface):
 
 - **`PlotContext`** is a non-generic `public partial class` holding the static `Build<…>` entry points; the generic `public partial class PlotContext<T, TX, TY> : IPlotContext` holds instance state. `Build` picks default scales by dispatching on the axis types `TX`/`TY` (including NodaTime `LocalDate`/`LocalDateTime`/`Instant` overloads).
 - **`Geom_*`, `Scale_*`, `Facet_*`, `Style`** are **static extension methods** in `public static partial class BuilderExtensions`, split across **23 partial files** — 21 `BuilderExtensions.<Geom>.cs` files (one per geom), the base `BuilderExtensions.cs` (holds `Scale_*` / `Style`), and `BuilderExtensions.Inheritance.cs` (private mapping resolver only).
-- `Geom_*` extends `PanelFactory<…>`, constructs the internal geom, and registers it via the internal `panel.AddTyped(() => new <Geom>(...))`. `Scale_*` / `Style` extend `PlotContext<T, TX, TY>` and **return it** for chaining.
+- `Geom_*` extends `PanelFactory<…>`, constructs the internal geom, and registers it via the internal `panel.AddTyped(() => new <Geom>(...))`. `Scale_*` / `Style` extend `PlotContext<T, TX, TY>` and **return it** for chaining. `Scale_X_Instant` owns the time axis: `timezone:` names the calendar its breaks follow, and labels follow the span unless a `formatter:` fixes them.
 
 ---
 
@@ -33,7 +33,7 @@ How it is wired (know this before editing the surface):
 
 1. **`xxxBy` means data-driven; the unsuffixed twin is a per-layer constant.** `colorBy`/`fillBy`/`sizeBy`/`lineTypeBy` take an aesthetic *mapping* (built by `Scale_Color_Discrete`, `Scale_Fill_Continuous`, …): computed per item, trains a scale, feeds the legend. `color`/`fill`/`size`/`lineType` are constants painting the whole layer. Setting both is meaningful (the mapping wins for its own aesthetic; the constant still colors other aesthetics' legend swatches) — not an error.
 2. **Positional arguments stop at the selectors.** Source and selector params (`x`, `y`, `ymin`, `open`, …) may be positional; **every aesthetic, event, or option after them is passed by name.** The signatures are intentionally wide — all configuration in one call — and named arguments keep call sites readable and stable.
-3. **The vocabulary is SVG's.** `strokeWidth`, `opacity`, `fillOpacity`, `strokeOpacity`, `strokeColor` mean exactly what they mean in SVG. `width`/`height` are reserved for geometric extent in **data units** (`Geom_Bar`, `Geom_Tile`, `Geom_Violin`).
+3. **The vocabulary is SVG's.** `strokeWidth`, `opacity`, `fillOpacity`, `strokeOpacity`, `strokeColor` mean exactly what they mean in SVG. `width`/`height` are reserved for geometric extent in **data units** (`Geom_Bar`, `Geom_Tile`, `Geom_Violin`). `Geom_Bar` also takes `runs:`, which draws consecutive samples of equal value and fill as one rectangle and leaves readings alone.
 4. **Interactivity is a uniform block.** Every data-mark geom takes `onclick`, `onmouseover`, `onmouseout`, and (where hover makes sense) `tooltip`. Annotation geoms (`Geom_ABLine`/`HLine`/`VLine`/`Text`) and statistical summaries (`Geom_Boxplot`/`Violin`/`RidgeLine`) deliberately take **no** event block. `Geom_Line`, `Geom_Point`, `Geom_Area` and `Geom_Bar` also take `inspect:`, last in the signature, which joins the layer to the crosshair readout of an interactive plot and changes nothing that is drawn.
 
 ---

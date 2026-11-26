@@ -64,6 +64,8 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 
 	public required Elements.Rectangle Aesthetic { get; set; }
 
+	public override bool Thinned => true;
+
 	public override void Init<T1>(Panel<T1, TX, TY> panel, Facet<T1>? facet)
 	{
 		base.Init(panel, facet);

@@ -55,6 +55,8 @@ internal closed class Geom<T, TX, TY>(IReadOnlyList<T> source, (bool x, bool y)?
 		}
 	}
 
+	public virtual bool Thinned => false;
+
 	public virtual CoordSystem SupportedCoordSystems => CoordSystem.Cartesian | CoordSystem.Polar;
 
 	public virtual void Init<T1>(Panel<T1, TX, TY> panel, Facet<T1>? facet)

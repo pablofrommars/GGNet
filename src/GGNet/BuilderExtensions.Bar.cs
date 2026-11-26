@@ -26,6 +26,7 @@ public static partial class BuilderExtensions
 	/// <param name="animation">Adds the <c>animate-bar</c> css class to each bar.</param>
 	/// <param name="scale">Whether this layer trains the (x, y) position scales; default trains both.</param>
 	/// <param name="inherit">Resolve missing aesthetic mappings from the plot when this layer is added. Explicit mappings win. With an explicit source, an incompatible inherited row type throws; supply an explicit mapping or set <c>inherit: false</c>. Does not inherit selectors for an explicit source.</param>
+	/// <param name="runs">Draw consecutive samples that have the same value and fill as one rectangle, from the first sample’s left edge to the last one’s right edge, so on/off state over time costs one rectangle per change instead of one per sample. Event handlers and the tooltip act for the run’s first sample. Under <c>Dodge</c>, samples merge only where each position holds a single bar. Readings are unaffected.</param>
 	/// <param name="inspect">Joins this layer to the crosshair readout of an interactive plot: the series name, its value text and how a reading is looked up at the cursor. Changes nothing that is drawn, and has no effect without <c>Crosshair</c>.</param>
 	public static PanelFactory<T1, TX1, TY1> Geom_Bar<T1, TX1, TY1, T2>(
 	  this PanelFactory<T1, TX1, TY1> panel,
@@ -42,7 +43,7 @@ public static partial class BuilderExtensions
 	  PositionAdjustment position = PositionAdjustment.Stack,
 	  double width = 0.9,
 	  bool animation = false,
-	  (bool x, bool y)? scale = null, bool inherit = true, Inspect<T2>? inspect = null)
+	  (bool x, bool y)? scale = null, bool inherit = true, bool runs = false, Inspect<T2>? inspect = null)
 	  where TX1 : struct
 	  where TY1 : struct
 	{
@@ -50,7 +51,7 @@ public static partial class BuilderExtensions
 
 		panel.AddTyped(() =>
 		{
-			var geom = new Bar<T2, TX1, TY1>(source, x, y, fillBy, tooltip, position, width, animation, scale)
+			var geom = new Bar<T2, TX1, TY1>(source, x, y, fillBy, tooltip, position, width, animation, scale, runs)
 			{
 				OnClick = onclick,
 				OnMouseOver = onmouseover,
@@ -93,6 +94,7 @@ public static partial class BuilderExtensions
 	/// <param name="animation">Adds the <c>animate-bar</c> css class to each bar.</param>
 	/// <param name="scale">Whether this layer trains the (x, y) position scales; default trains both.</param>
 	/// <param name="inherit">Resolve missing aesthetic mappings from the plot when this layer is added. Explicit mappings win. With an explicit source, an incompatible inherited row type throws; supply an explicit mapping or set <c>inherit: false</c>. Does not inherit selectors for an explicit source.</param>
+	/// <param name="runs">Draw consecutive samples that have the same value and fill as one rectangle, from the first sample’s left edge to the last one’s right edge, so on/off state over time costs one rectangle per change instead of one per sample. Event handlers and the tooltip act for the run’s first sample. Under <c>Dodge</c>, samples merge only where each position holds a single bar. Readings are unaffected.</param>
 	/// <param name="inspect">Joins this layer to the crosshair readout of an interactive plot: the series name, its value text and how a reading is looked up at the cursor. Changes nothing that is drawn, and has no effect without <c>Crosshair</c>.</param>
 	public static PlotContext<T1, TX1, TY1> Geom_Bar<T1, TX1, TY1, T2>(
 	  this PlotContext<T1, TX1, TY1> context,
@@ -109,11 +111,11 @@ public static partial class BuilderExtensions
 	  PositionAdjustment position = PositionAdjustment.Stack,
 	  double width = 0.9,
 	  bool animation = false,
-	  (bool x, bool y)? scale = null, bool inherit = true, Inspect<T2>? inspect = null)
+	  (bool x, bool y)? scale = null, bool inherit = true, bool runs = false, Inspect<T2>? inspect = null)
 	  where TX1 : struct
 	  where TY1 : struct
 	{
-		context.Default_Panel().Geom_Bar(source, x, y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, inspect: inspect);
+		context.Default_Panel().Geom_Bar(source, x, y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, runs: runs, inspect: inspect);
 
 		return context;
 	}
@@ -138,6 +140,7 @@ public static partial class BuilderExtensions
 	/// <param name="animation">Adds the <c>animate-bar</c> css class to each bar.</param>
 	/// <param name="scale">Whether this layer trains the (x, y) position scales; default trains both.</param>
 	/// <param name="inherit">Resolve missing aesthetic mappings from the plot when this layer is added. Explicit mappings win. With an explicit source, an incompatible inherited row type throws; supply an explicit mapping or set <c>inherit: false</c>. Does not inherit selectors for an explicit source.</param>
+	/// <param name="runs">Draw consecutive samples that have the same value and fill as one rectangle, from the first sample’s left edge to the last one’s right edge, so on/off state over time costs one rectangle per change instead of one per sample. Event handlers and the tooltip act for the run’s first sample. Under <c>Dodge</c>, samples merge only where each position holds a single bar. Readings are unaffected.</param>
 	/// <param name="inspect">Joins this layer to the crosshair readout of an interactive plot: the series name, its value text and how a reading is looked up at the cursor. Changes nothing that is drawn, and has no effect without <c>Crosshair</c>.</param>
 	public static PanelFactory<T, TX, TY> Geom_Bar<T, TX, TY>(
 	  this PanelFactory<T, TX, TY> panel,
@@ -153,11 +156,11 @@ public static partial class BuilderExtensions
 	  PositionAdjustment position = PositionAdjustment.Stack,
 	  double width = 0.9,
 	  bool animation = false,
-	  (bool x, bool y)? scale = null, bool inherit = true, Inspect<T>? inspect = null)
+	  (bool x, bool y)? scale = null, bool inherit = true, bool runs = false, Inspect<T>? inspect = null)
 	  where TX : struct
 	  where TY : struct
 	{
-		return Geom_Bar(panel, panel.Context.RequireSource(), x ?? panel.Context.Selectors.X, y ?? panel.Context.Selectors.Y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, inspect: inspect);
+		return Geom_Bar(panel, panel.Context.RequireSource(), x ?? panel.Context.Selectors.X, y ?? panel.Context.Selectors.Y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, runs: runs, inspect: inspect);
 	}
 
 	/// <summary>
@@ -180,6 +183,7 @@ public static partial class BuilderExtensions
 	/// <param name="animation">Adds the <c>animate-bar</c> css class to each bar.</param>
 	/// <param name="scale">Whether this layer trains the (x, y) position scales; default trains both.</param>
 	/// <param name="inherit">Resolve missing aesthetic mappings from the plot when this layer is added. Explicit mappings win. With an explicit source, an incompatible inherited row type throws; supply an explicit mapping or set <c>inherit: false</c>. Does not inherit selectors for an explicit source.</param>
+	/// <param name="runs">Draw consecutive samples that have the same value and fill as one rectangle, from the first sample’s left edge to the last one’s right edge, so on/off state over time costs one rectangle per change instead of one per sample. Event handlers and the tooltip act for the run’s first sample. Under <c>Dodge</c>, samples merge only where each position holds a single bar. Readings are unaffected.</param>
 	/// <param name="inspect">Joins this layer to the crosshair readout of an interactive plot: the series name, its value text and how a reading is looked up at the cursor. Changes nothing that is drawn, and has no effect without <c>Crosshair</c>.</param>
 	public static PlotContext<T, TX, TY> Geom_Bar<T, TX, TY>(
 	  this PlotContext<T, TX, TY> context,
@@ -195,11 +199,11 @@ public static partial class BuilderExtensions
 	  PositionAdjustment position = PositionAdjustment.Stack,
 	  double width = 0.9,
 	  bool animation = false,
-	  (bool x, bool y)? scale = null, bool inherit = true, Inspect<T>? inspect = null)
+	  (bool x, bool y)? scale = null, bool inherit = true, bool runs = false, Inspect<T>? inspect = null)
 	  where TX : struct
 	  where TY : struct
 	{
-		context.Default_Panel().Geom_Bar(x, y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, inspect: inspect);
+		context.Default_Panel().Geom_Bar(x, y, fillBy, onclick, onmouseover, onmouseout, tooltip, fill, fillOpacity, strokeColor, strokeOpacity, strokeWidth, position, width, animation, scale, inherit: inherit, runs: runs, inspect: inspect);
 
 		return context;
 	}

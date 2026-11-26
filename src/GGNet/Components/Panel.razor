@@ -23,6 +23,15 @@
     <clipPath id="@(clip)-area">
         <rect x=@Num(Area.X) y=@Num(Area.Y) width=@Num(Area.Width) height=@Num(Area.Height) />
     </clipPath>
+
+    @if (Plot.Interactivity is not null)
+    {
+        @* The marks' own clip travels with a pan preview, so it is wider than
+           the plot area; the stationary group around the preview bounds it. *@
+        <clipPath id="@(clip)-marks">
+            <rect x=@Num(Area.X - PreviewMargin.Extent * Area.Width) y=@Num(Area.Y - PreviewMargin.Extent * Area.Height) width=@Num((1.0 + 2.0 * PreviewMargin.Extent) * Area.Width) height=@Num((1.0 + 2.0 * PreviewMargin.Extent) * Area.Height) />
+        </clipPath>
+    }
 </defs>
 
 @if (Plot.Interactivity is null)
@@ -153,7 +162,7 @@ else
                target previews the drag as a client-side translation. *@
             <g clip-path="url(#@(clip)-area)">
                 <g @ref=panRef data-ggnet-pan="">
-                    <Area T=T TX=TX TY=TY Panel=@Data Coord=@this Zone=@Area Clip=@(clip + "-area") RenderModeHandler=@areaRenderModeHandler />
+                    <Area T=T TX=TX TY=TY Panel=@Data Coord=@this Zone=@Area Clip=@(clip + "-marks") RenderModeHandler=@areaRenderModeHandler />
                 </g>
             </g>
         }

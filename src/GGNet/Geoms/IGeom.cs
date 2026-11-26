@@ -18,6 +18,8 @@ internal interface IGeom
 
 	void Clear();
 
+	bool Thinned => false;
+
 	bool Inspected => false;
 
 	IReadOnlyList<Readings.ISeriesIndex> InspectSeries() => [];

@@ -21,10 +21,18 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 
 	private readonly SortedBuffer<(double x, List<(T item, string fill, double value)> y)> bars = new(Comparer.Instance);
 
+	private readonly Dictionary<double, List<(T item, string fill, double value)>> index = [];
+
 	private readonly PositionAdjustment adjustment;
 	private readonly double barWidth;
 
 	private readonly bool animated;
+	private readonly bool merging;
+
+	private readonly record struct Run(T Item, string Fill, double X, double Y, double W, double H, double AnchorX, double AnchorY, bool Mergeable, bool Continued = false);
+
+	private List<Run> open = [];
+	private List<Run> current = [];
 
 	private bool flip;
 	private Scales.Position<TX>? xPosition;
@@ -38,7 +46,8 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 	  PositionAdjustment position = PositionAdjustment.Stack,
 	  double width = 0.9,
 	  bool animation = false,
-	  (bool x, bool y)? scale = null)
+	  (bool x, bool y)? scale = null,
+	  bool runs = false)
 	  : base(source, scale)
 	{
 		Selectors = new()
@@ -57,6 +66,7 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 		barWidth = width;
 
 		animated = animation;
+		merging = runs;
 	}
 
 	public Selectors<T, TX, TY> Selectors { get; }
@@ -166,24 +176,19 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 		var x = Positions.X.Map(item);
 		var y = Positions.Y.Map(item);
 
-		var exist = false;
-
-		for (var i = 0; i < bars.Count; i++)
+		if (!double.IsNaN(x) && index.TryGetValue(x, out var existing))
 		{
-			var bar = bars[i];
-			if (bar.x == x)
-			{
-				bar.y.Add((item, fill, y));
-				exist = true;
-				break;
-			}
+			existing.Add((item, fill, y));
+			return;
 		}
 
-		if (!exist)
+		var bar = new List<(T item, string fill, double value)>();
+		bar.Add((item, fill, y));
+		bars.Add((x, bar));
+
+		if (!double.IsNaN(x))
 		{
-			var bar = new List<(T item, string fill, double value)>();
-			bar.Add((item, fill, y));
-			bars.Add((x, bar));
+			index[x] = bar;
 		}
 	}
 
@@ -224,6 +229,66 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 			});
 	}
 
+	private void Place(T item, string fill, double x, double y, double w, double h, double anchorX, double anchorY, bool mergeable)
+	{
+		if (merging)
+		{
+			current.Add(new(item, fill, x, y, w, h, anchorX, anchorY, mergeable));
+		}
+		else
+		{
+			AddRect(item, fill, x, y, w, h, anchorX, anchorY);
+		}
+	}
+
+	private void AddRect(Run run) => AddRect(run.Item, run.Fill, run.X, run.Y, run.W, run.H, run.AnchorX, run.AnchorY);
+
+	private void Close()
+	{
+		if (!merging)
+		{
+			return;
+		}
+
+		for (var k = 0; k < current.Count; k++)
+		{
+			var next = current[k];
+
+			for (var o = 0; o < open.Count; o++)
+			{
+				var previous = open[o];
+
+				if (!previous.Continued && previous.Mergeable && next.Mergeable && previous.Fill == next.Fill && previous.Y == next.Y && previous.H == next.H)
+				{
+					open[o] = previous with { Continued = true };
+					current[k] = previous with { W = next.X + next.W - previous.X };
+					break;
+				}
+			}
+		}
+
+		for (var o = 0; o < open.Count; o++)
+		{
+			if (!open[o].Continued)
+			{
+				AddRect(open[o]);
+			}
+		}
+
+		(open, current) = (current, open);
+		current.Clear();
+	}
+
+	private void Flush()
+	{
+		for (var k = 0; k < open.Count; k++)
+		{
+			AddRect(open[k]);
+		}
+
+		open.Clear();
+	}
+
 	private double Delta()
 	{
 		var delta = barWidth;
@@ -260,7 +325,7 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 
 				if (value >= 0)
 				{
-					AddRect(item, fill, x - delta / 2.0, positive, delta, value, x, positive + value);
+					Place(item, fill, x - delta / 2.0, positive, delta, value, x, positive + value, true);
 
 					positive += value;
 				}
@@ -268,7 +333,7 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 				{
 					negative += value;
 
-					AddRect(item, fill, x - delta / 2.0, negative, delta, -value, x, negative);
+					Place(item, fill, x - delta / 2.0, negative, delta, -value, x, negative, true);
 				}
 			}
 
@@ -281,7 +346,11 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 			{
 				Positions.Y.Position.Shape(Math.Min(0.0, negative), Math.Max(0.0, positive));
 			}
+
+			Close();
 		}
+
+		Flush();
 	}
 
 	private void Dodge()
@@ -300,7 +369,7 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 			{
 				var (item, fill, value) = bar.y[j];
 
-				AddRect(item, fill, x, value >= 0 ? 0 : value, w, Math.Abs(value), x + w / 2.0, value);
+				Place(item, fill, x, value >= 0 ? 0 : value, w, Math.Abs(value), x + w / 2.0, value, n == 1);
 
 				if (scale.x)
 				{
@@ -321,7 +390,11 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 
 				x += w;
 			}
+
+			Close();
 		}
+
+		Flush();
 	}
 
 	protected override void Set()
@@ -370,5 +443,8 @@ internal sealed class Bar<T, TX, TY> : Geom<T, TX, TY>
 		base.Clear();
 
 		bars.Clear();
+		index.Clear();
+		open.Clear();
+		current.Clear();
 	}
 }
