@@ -1,6 +1,11 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
+using Bunit.Extensions.WaitForHelpers;
+
 using Microsoft.AspNetCore.Components.Web;
+
+using NodaTime;
 
 namespace GGNet.Components.Tests;
 
@@ -178,5 +183,69 @@ public class PlotInteractivityTests : BunitContext
 		// Assert
 
 		Normalize(cut.Markup, context.Id).Should().Be(baseline);
+	}
+
+	public sealed record S(Instant At, double Value);
+
+	private static string? Frame<TComponent>(IRenderedComponent<TComponent> cut)
+		where TComponent : Microsoft.AspNetCore.Components.IComponent
+		=> cut.Find("[data-ggnet-frame]").GetAttribute("data-ggnet-frame");
+
+	private static (double min, double max) StampedWindow<TComponent>(IRenderedComponent<TComponent> cut)
+		where TComponent : Microsoft.AspNetCore.Components.IComponent
+	{
+		var stamp = cut.Find("[data-ggnet-view]").GetAttribute("data-ggnet-view")!.Split(' ');
+
+		return (double.Parse(stamp[3], CultureInfo.InvariantCulture), double.Parse(stamp[4], CultureInfo.InvariantCulture));
+	}
+
+	[Theory]
+	[InlineData(RenderMode.Interactive)]
+	[InlineData(RenderMode.InteractiveAuto)]
+	public async Task EveryWheelNotchOutOfAnInstantWindowRendersPastTheRange(RenderMode mode)
+	{
+		// Arrange — at the default ZoomStep, 120 notches widen a 4.5 hour window about 4e11 times, to about ±3e18 ms.
+
+		var noon = Instant.FromUtc(2026, 11, 5, 12, 0);
+		S[] series = [.. Enumerable.Range(0, 10).Select(i => new S(noon + Duration.FromMinutes(30 * i), i))];
+		var context = PlotContext.Build(series, s => s.At, s => s.Value).Scale_X_Instant().Geom_Line().Style();
+		context.SetXView(noon, noon + Duration.FromMinutes(270));
+		var cut = Render<Plot<S, Instant, double>>(parameters => parameters
+			.Add(p => p.Context, context)
+			.Add(p => p.RenderMode, mode)
+			.Add(p => p.Interactivity, new InteractivityOptions { Pan = true }));
+		var panel = cut.FindComponent<Panel<S, Instant, double>>();
+		var area = panel.Find("rect.panel");
+		var x = double.Parse(area.GetAttribute("x")!, CultureInfo.InvariantCulture) + double.Parse(area.GetAttribute("width")!, CultureInfo.InvariantCulture) / 2;
+		var y = double.Parse(area.GetAttribute("y")!, CultureInfo.InvariantCulture) + double.Parse(area.GetAttribute("height")!, CultureInfo.InvariantCulture) / 2;
+		var failed = new List<int>();
+
+		// Act
+
+		for (var notch = 1; notch <= 120; notch++)
+		{
+			var before = Frame(cut);
+			await cut.InvokeAsync(() => panel.Instance.OnWheelAsync(x, y, 100));
+			try
+			{
+				cut.WaitForState(() => Frame(cut) != before, TimeSpan.FromSeconds(1));
+			}
+			catch (WaitForFailedException)
+			{
+			}
+			if (Frame(cut) == before || StampedWindow(cut) != panel.Instance.XRange)
+			{
+				failed.Add(notch);
+			}
+		}
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		failed.Should().BeEmpty();
+		panel.Instance.XRange.min.Should().BeLessThan(Instant.MinValue.ToUnixTimeMilliseconds());
+		panel.Instance.XRange.max.Should().BeGreaterThan(Instant.MaxValue.ToUnixTimeMilliseconds());
+		(Renderer.UnhandledException.IsCompleted ? await Renderer.UnhandledException : null).Should().BeNull();
 	}
 }

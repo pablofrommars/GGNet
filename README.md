@@ -82,7 +82,7 @@ What is not thinned: polar plots, every geom other than those three, `Geom_Point
 
 GGNet does not maximize a panel or switch between compositions. A page that shows an overview and opens a related detail chart builds two plots and owns which one is showing. Three primitives make the hand-over explicit:
 
-- `context.XView` / `context.YView` read the current view window in data units (null when no window is set, and on discrete and `LocalDateTime` axes).
+- `context.XView` / `context.YView` read the current view window in data units (null when no window is set, and on discrete and `LocalDateTime` axes). On an `Instant` axis a bound zoomed or panned past the range an `Instant` can hold reads as `Instant.MinValue` or `Instant.MaxValue`; the chart itself still shows the whole window.
 - `Plot.ViewChanged` fires once per committed window change with its cause: `Gesture`, `HostCommand` or `Reset`. Name `Plot`'s type arguments when binding it to a method.
 - `.Panel(…, onActivate:, key:)` fires for a click anywhere in a sub-panel's plot area and reports which sub-panel it was. Mouse clicks on a plot with `Interactivity` wait about 200 ms so double-click reset wins. Enabled chart touch gestures consume browser clicks. Opt into `Touch.TapActivatesPanel` to invoke the panel callback natively, including with `Crosshair`; this does not dispatch mark clicks.
 

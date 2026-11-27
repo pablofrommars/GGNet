@@ -23,4 +23,11 @@
         <Using Include="Xunit" />
     </ItemGroup>
 
+    <!-- The fixture starts the demo with `dotnet run` without building it, so building this
+         project must build the demo, or a run drives whatever src/GGNet.Demo/bin
+         last held. Build order only: nothing here references the demo's assembly. -->
+    <ItemGroup>
+        <ProjectReference Include="../../src/GGNet.Demo/GGNet.Demo.csproj" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
 </Project>

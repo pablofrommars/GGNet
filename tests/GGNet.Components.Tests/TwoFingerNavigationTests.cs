@@ -1,5 +1,9 @@
 using System.Globalization;
 
+using Bunit.Extensions.WaitForHelpers;
+
+using NodaTime;
+
 namespace GGNet.Components.Tests;
 
 // The browser module owns the touch gestures and their arithmetic: it turns the
@@ -548,4 +552,71 @@ public class TwoFingerNavigationTests : BunitContext
 
 	private static string Fixed(double value)
 		=> value.ToString("0.###############", CultureInfo.InvariantCulture);
+
+	public sealed record S(Instant At, double Value);
+
+	private static readonly Instant noon = Instant.FromUtc(2026, 11, 5, 12, 0);
+
+	private static string RenderedWindow(IRenderedComponent<Plot<S, Instant, double>> cut)
+		=> string.Join(' ', cut.Find("[data-ggnet-view]").GetAttribute("data-ggnet-view")!.Split(' ')[2..]);
+
+	[Theory]
+	[InlineData(RenderMode.Interactive)]
+	[InlineData(RenderMode.InteractiveAuto)]
+	public async Task EveryTenfoldWideningOfAnInstantWindowRendersPastTheRangeAndDataStillRefreshes(RenderMode mode)
+	{
+		// Arrange — twelve widenings of a 4.5 hour window reach about ±8e18 ms, far past NodaTime's ±2.5e14.
+
+		List<S> source = [.. Enumerable.Range(0, 10).Select(i => new S(noon + Duration.FromMinutes(30 * i), i))];
+		var context = PlotContext.Build(source, s => s.At, s => s.Value).Scale_X_Instant().Geom_Line().Style();
+		context.SetXView(noon, noon + Duration.FromMinutes(270));
+		var cut = Render<Plot<S, Instant, double>>(parameters => parameters
+			.Add(p => p.Context, context)
+			.Add(p => p.RenderMode, mode)
+			.Add(p => p.Interactivity, new() { Pan = true }));
+		var panel = cut.FindComponent<Panel<S, Instant, double>>().Instance;
+		var stamp = cut.Find("[data-ggnet-view]").GetAttribute("data-ggnet-view")!.Split(' ');
+		var (session, epoch) = (stamp[0], long.Parse(stamp[1], CultureInfo.InvariantCulture));
+		var middle = (noon + Duration.FromMinutes(135)).ToUnixTimeMilliseconds();
+		var half = 135 * 60_000.0;
+		List<string> sent = [];
+		List<string> rendered = [];
+
+		// Act
+
+		for (var revision = 1L; revision <= 12; revision++)
+		{
+			half *= 10;
+			var (min, max) = (middle - half, middle + half);
+			var window = string.Create(CultureInfo.InvariantCulture, $"{revision} {min:R} {max:R}");
+			await cut.InvokeAsync(() => panel.OnTouchNavigateAsync(session, epoch, revision, min, max));
+			sent.Add(window);
+			try
+			{
+				cut.WaitForState(() => RenderedWindow(cut) == window, TimeSpan.FromSeconds(5));
+			}
+			catch (WaitForFailedException)
+			{
+			}
+			rendered.Add(RenderedWindow(cut));
+		}
+		var frame = cut.Find("[data-ggnet-frame]").GetAttribute("data-ggnet-frame");
+		source.Add(new(noon + Duration.FromMinutes(300), 42));
+		await cut.InvokeAsync(() => cut.Instance.RefreshAsync(RenderTarget.Render, CancellationToken.None));
+		try
+		{
+			cut.WaitForState(() => cut.Find("[data-ggnet-frame]").GetAttribute("data-ggnet-frame") != frame, TimeSpan.FromSeconds(5));
+		}
+		catch (WaitForFailedException)
+		{
+		}
+		var refreshed = cut.Find("[data-ggnet-frame]").GetAttribute("data-ggnet-frame");
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		rendered.Should().Equal(sent);
+		refreshed.Should().NotBe(frame);
+	}
 }

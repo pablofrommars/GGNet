@@ -19,6 +19,13 @@ internal class InstantPosition : Position<Instant>
 
 	private readonly DateTimeZone calendar;
 
+	private static readonly double firstInstant = Instant.MinValue.ToUnixTimeMilliseconds();
+	private static readonly double lastInstant = Instant.MaxValue.ToUnixTimeMilliseconds();
+
+	private readonly (double min, double max) labelled;
+
+	private readonly (double min, double max) drawable;
+
 	public InstantPosition(Instant? start, Instant? end, IFormatter<Instant>? formatter = null, DateTimeZone? zone = null)
 	  : base(null, (0, 0, 0, 0))
 	{
@@ -28,6 +35,26 @@ internal class InstantPosition : Position<Instant>
 
 		fixedLabels = formatter is not null;
 		labelFormatter = formatter ?? new InstantFormatter("H:mm:ss", calendar.Id);
+
+		labelled = LocalTimes((labelFormatter as InstantFormatter)?.Zone ?? calendar);
+
+		var dated = LocalTimes(calendar);
+		var firstDay = calendar.GetUtcOffset(Instant.MinValue) > Offset.Zero
+			? CalendarBreaks.StartOfDayOrAfter(calendar, LocalDate.MinIsoValue.PlusDays(1)).ToUnixTimeMilliseconds()
+			: dated.min;
+
+		drawable = (Math.Max(firstDay, labelled.min), Math.Min(dated.max, labelled.max));
+	}
+
+	private static (double min, double max) LocalTimes(DateTimeZone zone)
+	{
+		var behind = zone.GetUtcOffset(Instant.MinValue);
+		var ahead = zone.GetUtcOffset(Instant.MaxValue);
+
+		var first = behind < Offset.Zero ? Instant.MinValue - Duration.FromMilliseconds(behind.Milliseconds) : Instant.MinValue;
+		var last = ahead > Offset.Zero ? Instant.MaxValue - Duration.FromMilliseconds(ahead.Milliseconds) : Instant.MaxValue;
+
+		return (first.ToUnixTimeMilliseconds(), last.ToUnixTimeMilliseconds());
 	}
 
 	public override Guide Guide => Guide.None;
@@ -48,10 +75,33 @@ internal class InstantPosition : Position<Instant>
 			(Instant limit, _) => (limit, Map(limit)),
 		};
 
+		var kept = drawable;
+		var clipped = false;
+
 		if (CommitViewRange())
 		{
-			start = Instant.FromUnixTimeMilliseconds((long)Range.min);
-			end = Instant.FromUnixTimeMilliseconds((long)Range.max);
+			var (min, max) = Range;
+
+			clipped = min < drawable.min || max > drawable.max;
+
+			if (clipped)
+			{
+				(min, max) = (Math.Ceiling(Math.Max(min, drawable.min)), Math.Floor(Math.Min(max, drawable.max)));
+				kept = (min, max);
+			}
+
+			if (min > max)
+			{
+				if (grid)
+				{
+					Unlabel(breaks: true);
+				}
+
+				return;
+			}
+
+			start = Instant.FromUnixTimeMilliseconds((long)min);
+			end = Instant.FromUnixTimeMilliseconds((long)max);
 		}
 		else
 		{
@@ -67,9 +117,14 @@ internal class InstantPosition : Position<Instant>
 		var breaks = ladder?.breaks ?? Wilkinson.Extended(start, end);
 		if (breaks is null)
 		{
-			Titles = [];
+			Unlabel(breaks: clipped);
 
 			return;
+		}
+
+		if (Array.Exists(breaks, value => value < kept.min || value > kept.max))
+		{
+			breaks = Array.FindAll(breaks, value => value >= kept.min && value <= kept.max);
 		}
 
 		Breaks = breaks;
@@ -91,6 +146,17 @@ internal class InstantPosition : Position<Instant>
 
 		Labels = labels;
 		Titles = unit < MinutesPerDay ? Dates(start, end) : [];
+	}
+
+	private void Unlabel(bool breaks)
+	{
+		if (breaks)
+		{
+			Breaks = [];
+			Labels = [];
+		}
+
+		Titles = [];
 	}
 
 	private List<(double, string)> Dates(Instant start, Instant end)
@@ -131,9 +197,14 @@ internal class InstantPosition : Position<Instant>
 
 	public override double Map(Instant key) => key.ToUnixTimeMilliseconds();
 
-	public override Instant? Unmap(double value) => Instant.FromUnixTimeMilliseconds((long)value);
+	public override Instant? Unmap(double value)
+		=> value >= firstInstant && value <= lastInstant ? Instant.FromUnixTimeMilliseconds((long)value) : null;
+
+	public override Instant? UnmapViewBound(double value)
+		=> value < firstInstant ? Instant.MinValue : value > lastInstant ? Instant.MaxValue : Unmap(value);
 
 	public override bool InvertsExactly => true;
 
-	public override string? Label(Instant value) => labelFormatter.Format(value);
+	public override string? Label(Instant value)
+		=> Map(value) is var at && at >= labelled.min && at <= labelled.max ? labelFormatter.Format(value) : null;
 }

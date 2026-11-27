@@ -6,6 +6,9 @@ namespace GGNet.Readings;
 
 internal static class InspectAxis
 {
+	private static readonly long firstTick = Instant.MinValue.ToUnixTimeTicks();
+	private static readonly long lastTick = Instant.MaxValue.ToUnixTimeTicks();
+
 	public static bool Supports<TX>()
 		where TX : struct
 		=> typeof(TX) == typeof(Instant) || typeof(TX) == typeof(double);
@@ -31,7 +34,8 @@ internal static class InspectAxis
 	{
 		if (typeof(TX) == typeof(Instant))
 		{
-			var instant = Instant.FromUnixTimeTicks((long)Math.Round(coordinate * NodaConstants.TicksPerMillisecond));
+			var ticks = Math.Round(coordinate * NodaConstants.TicksPerMillisecond);
+			var instant = Instant.FromUnixTimeTicks(ticks >= lastTick ? lastTick : ticks <= firstTick ? firstTick : (long)ticks);
 
 			return Unsafe.As<Instant, TX>(ref instant);
 		}

@@ -141,4 +141,69 @@ public partial class TimeCursorTests
 
 		navigating.Should().Be("none");
 	}
+
+	private static async Task<(double min, double max)> StampedWindowAsync(Session session)
+	{
+		var stamp = (await session.Page.Locator("[data-qa=cursor] [data-ggnet-view]").First.GetAttributeAsync("data-ggnet-view"))!.Split(' ');
+
+		return (double.Parse(stamp[3], System.Globalization.CultureInfo.InvariantCulture), double.Parse(stamp[4], System.Globalization.CultureInfo.InvariantCulture));
+	}
+
+	private static Task<IReadOnlyList<string>> XLabelsAsync(Session session)
+		=> session.Page.Locator("[data-qa=cursor] text.x-break-label").AllTextContentsAsync();
+
+	[Fact]
+	public async Task WheelingOutPastTheRangeOfAnInstantKeepsThePlotDrawnAndResetRestoresItsLabels()
+	{
+		// Arrange
+
+		await using var session = await OpenAsync();
+		var (x, y) = await session.PointAsync("cursor", 0, 0.5);
+		var labels = await XLabelsAsync(session);
+		// NodaTime's Instant range in Unix milliseconds, and the minutes between its ends; this project does not reference NodaTime.
+		const double first = -377_673_580_800_000;
+		const double last = 253_402_300_799_999;
+		const string clamped = "10517931360";
+		await session.Page.Mouse.MoveAsync((float)x, (float)y);
+		var window = await StampedWindowAsync(session);
+		var unrendered = 0;
+
+		// Act — a notch sent before the last one's frame widens the stale window again, so each waits for its frame.
+
+		for (var notch = 1; notch <= 200 && !(window.min < first && window.max > last); notch++)
+		{
+			var before = await session.Page.Locator("[data-qa=cursor] [data-ggnet-view]").First.GetAttributeAsync("data-ggnet-view");
+			await session.Page.Mouse.WheelAsync(0, 100);
+			try
+			{
+				await session.Page.WaitForFunctionAsync(
+					"before => document.querySelector('[data-qa=cursor] [data-ggnet-view]')?.getAttribute('data-ggnet-view') !== before",
+					before,
+					new() { Timeout = 2000 });
+			}
+			catch (TimeoutException)
+			{
+				unrendered++;
+			}
+			window = await StampedWindowAsync(session);
+		}
+		await session.Page.WaitForTimeoutAsync(1000);
+		var wide = await StampedWindowAsync(session);
+		var wideLabels = await XLabelsAsync(session);
+		var minutes = await session.TextAsync("window-minutes");
+		await session.Page.Locator("[data-qa=reset]").ClickAsync();
+		await session.Page.WaitForTimeoutAsync(1000);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+		labels.Should().NotBeEmpty();
+		unrendered.Should().Be(0, "every notch commits a frame");
+		wide.min.Should().BeLessThan(first);
+		wide.max.Should().BeGreaterThan(last);
+		wideLabels.Should().NotBeEmpty("the frame for the widest window was drawn with its axis");
+		minutes.Should().Be(clamped, "the reported window holds Instant.MinValue and Instant.MaxValue");
+		(await XLabelsAsync(session)).Should().Equal(labels);
+		session.Errors.Should().BeEmpty();
+	}
 }

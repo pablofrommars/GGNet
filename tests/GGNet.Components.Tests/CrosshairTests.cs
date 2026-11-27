@@ -3,6 +3,9 @@ using System.Globalization;
 using AngleSharp.Dom;
 
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+
+using NodaTime;
 
 namespace GGNet.Components.Tests;
 
@@ -481,4 +484,190 @@ public class CrosshairTests : BunitContext
 		Fraction(panel).Should().BeApproximately(0.75, 0.00001);
 	}
 
+	public sealed record Timed(Instant At, double Value);
+
+	private static readonly Instant noon = Instant.FromUtc(2026, 11, 5, 12, 0);
+
+	private static readonly double lastMillisecond = Instant.MaxValue.ToUnixTimeMilliseconds();
+
+	private readonly List<Inspection<Instant>?> instants = [];
+
+	// A view wider than an Instant can hold is reached only by a gesture: SetXView takes Instant bounds.
+	private async Task<IRenderedComponent<Plot<Timed, Instant, double>>> MountWidened(double min, double max, string timezone = "UTC", Inspection<Instant>? inspection = null)
+	{
+		Timed[] series = [.. Enumerable.Range(0, 10).Select(i => new Timed(noon + Duration.FromMinutes(30 * i), i))];
+		var context = PlotContext.Build(series, t => t.At, t => t.Value)
+			.Scale_X_Instant(timezone: timezone)
+			.Geom_Line(inspect: new("Series", t => "v"))
+			.Style();
+		var cut = Render<Plot<Timed, Instant, double>>(parameters => parameters
+			.Add(p => p.Context, context)
+			.Add(p => p.RenderMode, RenderMode.InteractiveAuto)
+			.Add(p => p.Interactivity, new() { Crosshair = true, Pan = true })
+			.Add(p => p.Inspection, inspection)
+			.Add(p => p.InspectionChanged, instants.Add));
+		var panel = cut.FindComponent<Panel<Timed, Instant, double>>().Instance;
+		var (session, epoch) = TouchIdentity(cut);
+		await cut.InvokeAsync(() => panel.OnTouchNavigateAsync(session, epoch, 1, min, max));
+		instants.Clear();
+
+		return cut;
+	}
+
+	// The cursor re-renders outside the call that moved it, so a throw while drawing it surfaces only here.
+	private Exception? RenderFailure() => Renderer.UnhandledException.IsCompleted ? Renderer.UnhandledException.Result : null;
+
+	private static (string session, long epoch) TouchIdentity(IRenderedComponent<Plot<Timed, Instant, double>> cut)
+	{
+		var stamp = cut.Find("[data-ggnet-view]").GetAttribute("data-ggnet-view")!.Split(' ');
+
+		return (stamp[0], long.Parse(stamp[1], CultureInfo.InvariantCulture));
+	}
+
+	private static async Task InspectAsync(IRenderedComponent<Plot<Timed, Instant, double>> cut, string route, double fraction)
+	{
+		var panel = cut.FindComponent<Panel<Timed, Instant, double>>();
+		var (min, max) = panel.Instance.XRange;
+		var (session, epoch) = TouchIdentity(cut);
+
+		await cut.InvokeAsync(() => route switch
+		{
+			"hover" => panel.Instance.OnCursorAsync(At(panel, fraction), false),
+			"tap" => panel.Instance.OnCursorAsync(At(panel, fraction), true),
+			"touch" => panel.Instance.OnTouchInspectAsync(session, epoch, 2, min + fraction * (max - min), false, false),
+			_ => panel.Instance.OnTouchInspectAsync(session, epoch, 2, min + fraction * (max - min), true, false)
+		});
+	}
+
+	[Theory]
+	[InlineData("hover")]
+	[InlineData("tap")]
+	[InlineData("touch")]
+	[InlineData("touch pinned")]
+	public async Task InAViewWiderThanTheRangeAnUnrepresentablePositionSetsNoInspection(string route)
+	{
+		// Arrange
+
+		var cut = await MountWidened(-1e19, 1e19);
+
+		// Act
+
+		await InspectAsync(cut, route, 0.05);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		instants.Should().BeEmpty();
+		cut.Instance.Readings.Should().BeNull();
+		RenderFailure().Should().BeNull();
+	}
+
+	[Theory]
+	[InlineData("hover")]
+	[InlineData("tap")]
+	[InlineData("touch")]
+	[InlineData("touch pinned")]
+	public async Task InAViewWiderThanTheRangeARepresentablePositionIsInspected(string route)
+	{
+		// Arrange — the middle of this view is the Unix epoch.
+
+		var cut = await MountWidened(-1e19, 1e19);
+
+		// Act
+
+		await InspectAsync(cut, route, 0.5);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		instants.Should().ContainSingle().Which!.X.Should().BeInRange(Instant.FromUnixTimeSeconds(0) - Duration.FromDays(1), Instant.FromUnixTimeSeconds(0) + Duration.FromDays(1));
+		cut.Instance.Readings!.Inspection.Should().Be(instants[0]);
+		cut.FindAll("text.crosshair-label").Should().ContainSingle().Which.TextContent.Trim().Should().NotBeEmpty();
+		RenderFailure().Should().BeNull();
+	}
+
+	[Theory]
+	[InlineData("ArrowRight")]
+	[InlineData("ArrowLeft")]
+	public async Task InAViewWiderThanTheRangeTheKeyboardStepFromAnUnrepresentableEdgeSetsNoInspection(string key)
+	{
+		// Arrange
+
+		var cut = await MountWidened(-1e19, 1e19);
+
+		// Act
+
+		await cut.Find("div.ggnet").TriggerEventAsync("onkeydown", new KeyboardEventArgs { Key = key });
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		instants.Should().BeEmpty();
+		RenderFailure().Should().BeNull();
+	}
+
+	[Fact]
+	public async Task InAViewWiderThanTheRangeTheKeyboardStepsFromAnInspectedSample()
+	{
+		// Arrange
+
+		var cut = await MountWidened(-1e19, 1e19, inspection: new(noon + Duration.FromMinutes(30)));
+
+		// Act
+
+		await cut.Find("div.ggnet").TriggerEventAsync("onkeydown", new KeyboardEventArgs { Key = "ArrowRight" });
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		instants.Should().ContainSingle().Which.Should().Be(new Inspection<Instant>(noon + Duration.FromMinutes(60)));
+		RenderFailure().Should().BeNull();
+	}
+
+	[Theory]
+	[InlineData("hover")]
+	[InlineData("touch")]
+	public async Task APositionTooCloseToTheEdgeToHaveALocalTimeInTheZoneIsStillInspected(string route)
+	{
+		// Arrange — Stockholm runs an hour ahead of UTC, so its clock cannot show the last hour an Instant can hold.
+
+		var cut = await MountWidened(lastMillisecond - 40 * 60_000.0, lastMillisecond + 20 * 60_000.0, "Europe/Stockholm");
+
+		// Act
+
+		await InspectAsync(cut, route, 0.5);
+
+		// Assert
+
+		var middle = Instant.MaxValue - Duration.FromMinutes(10);
+
+		using var _ = new AssertionScope();
+
+		instants.Should().ContainSingle().Which!.X.Should().BeInRange(middle - Duration.FromSeconds(1), middle + Duration.FromSeconds(1));
+		cut.Instance.Readings!.Values.Should().ContainSingle();
+		RenderFailure().Should().BeNull();
+		cut.FindAll("line.crosshair").Should().ContainSingle();
+	}
+
+	[Fact]
+	public async Task AHostInspectionAtTheLastInstantIsRead()
+	{
+		// Arrange
+
+		// Act
+
+		var cut = await MountWidened(-1e19, 1e19, inspection: new(Instant.MaxValue));
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		cut.Instance.Readings!.Inspection.Should().Be(new Inspection<Instant>(Instant.MaxValue));
+		cut.Instance.Readings.Values.Should().ContainSingle();
+		RenderFailure().Should().BeNull();
+	}
 }

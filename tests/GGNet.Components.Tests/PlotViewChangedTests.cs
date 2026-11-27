@@ -278,4 +278,40 @@ public class PlotViewChangedTests : BunitContext
 		seen.Should().ContainSingle().Which.Should().Be(
 			new ViewChange<NodaTime.Instant, double>(ViewChangeCause.HostCommand, (end - NodaTime.Duration.FromHours(48), end), null));
 	}
+
+	[Theory]
+	[InlineData(-1e16, 1_793_880_000_000.0, true, false)]
+	[InlineData(1_793_880_000_000.0, 1e16, false, true)]
+	[InlineData(-1e19, 1e19, true, true)]
+	[InlineData(1_793_863_800_000.0, 1_793_880_000_000.0, false, false)]
+	public async Task AWindowPastTheRangeReadsBackWithEachOutsideBoundAtTheEdgeOfTheRange(double min, double max, bool atFirst, bool atLast)
+	{
+		// Arrange
+
+		var start = NodaTime.Instant.FromUtc(2026, 11, 5, 12, 0);
+		Timed[] timed = [.. Enumerable.Range(0, 10).Select(i => new Timed(start + NodaTime.Duration.FromMinutes(30 * i), i))];
+		var context = PlotContext.Build(timed, t => t.Ts, t => t.Value).Scale_X_Instant().Geom_Line().Style();
+		var seen = new List<ViewChange<NodaTime.Instant, double>>();
+		var cut = Render<Plot<Timed, NodaTime.Instant, double>>(parameters => parameters
+			.Add(p => p.Context, context)
+			.Add(p => p.RenderMode, RenderMode.InteractiveAuto)
+			.Add(p => p.Interactivity, new() { Pan = true })
+			.Add(p => p.ViewChanged, seen.Add));
+		var panel = cut.FindComponent<Panel<Timed, NodaTime.Instant, double>>().Instance;
+		var stamp = cut.Find("[data-ggnet-view]").GetAttribute("data-ggnet-view")!.Split(' ');
+		var expected = (
+			atFirst ? NodaTime.Instant.MinValue : NodaTime.Instant.FromUnixTimeMilliseconds((long)min),
+			atLast ? NodaTime.Instant.MaxValue : NodaTime.Instant.FromUnixTimeMilliseconds((long)max));
+
+		// Act
+
+		await cut.InvokeAsync(() => panel.OnTouchNavigateAsync(stamp[0], long.Parse(stamp[1], System.Globalization.CultureInfo.InvariantCulture), 1, min, max));
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		seen.Should().ContainSingle().Which.X.Should().Be(expected);
+		context.XView.Should().Be(expected);
+	}
 }

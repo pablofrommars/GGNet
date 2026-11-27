@@ -126,7 +126,7 @@ If you touched `src/GGNet/Components/Panel.razor.js` or its C# wrapper, run the 
 GGNET_E2E=1 dotnet test tests/GGNet.E2ETests
 ```
 
-It needs a Playwright Chromium installed.
+It needs a Playwright Chromium installed. The fixture starts the demo with `dotnet run --no-build`; the E2E project carries a build-order-only `ProjectReference` to `GGNet.Demo`, so building or testing it rebuilds the demo and the library it runs. Remove that reference and a run drives whatever `src/GGNet.Demo/bin` last held.
 
 ---
 

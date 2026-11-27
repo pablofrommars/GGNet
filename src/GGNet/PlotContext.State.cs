@@ -16,7 +16,7 @@ public partial class PlotContext<T, TX, TY>
 	/// <param name="max">Window end, in y data units.</param>
 	public void SetYView(TY min, TY max) => Positions.Y.SetView(MapView(Positions.Y, min, max));
 
-	/// <summary>The current x window in data units, lower bound first, or null when no window is set. Also null on discrete and <c>LocalDateTime</c> axes, whose windows have no exact data-unit bounds; <c>Instant</c> bounds are exact to the millisecond.</summary>
+	/// <summary>The current x window in data units, lower bound first, or null when no window is set. Also null on discrete and <c>LocalDateTime</c> axes, whose windows have no exact data-unit bounds; <c>Instant</c> bounds are exact to the millisecond, and a bound a zoom or pan has taken past the range an <c>Instant</c> can hold reads as <c>Instant.MinValue</c> or <c>Instant.MaxValue</c>.</summary>
 	public (TX min, TX max)? XView => ReadView(Positions.X);
 
 	/// <summary>The current y window in data units, lower bound first, or null when no window is set. Also null on discrete axes, whose windows have no exact data-unit bounds. Under <see cref="InteractivityOptions.AutoFitY"/> this is the fitted window.</summary>
@@ -125,8 +125,8 @@ public partial class PlotContext<T, TX, TY>
 			: position.Factory!();
 
 		if (!scale.InvertsExactly
-			|| scale.Unmap(Math.Min(view.min, view.max)) is not { } min
-			|| scale.Unmap(Math.Max(view.min, view.max)) is not { } max)
+			|| scale.UnmapViewBound(Math.Min(view.min, view.max)) is not { } min
+			|| scale.UnmapViewBound(Math.Max(view.min, view.max)) is not { } max)
 		{
 			return null;
 		}
