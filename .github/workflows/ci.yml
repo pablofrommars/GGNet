@@ -21,11 +21,22 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # The demo's stylesheet is built by the pinned Tailwind binary (build/Tailwind.targets).
+      # The build downloads it on a cache miss and verifies its SHA-256 either way.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.tailwindcss
+          key: tailwindcss-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Directory.Build.props', 'build/Tailwind.targets') }}
+
       - name: Restore
         run: dotnet restore GGNet.slnx
 
       - name: Build (warnings are errors)
         run: dotnet build GGNet.slnx --no-restore --configuration Release -warnaserror
+
+      # A clean checkout has no stylesheet; this is the proof the build generates it without npm.
+      - name: Check the demo stylesheet was generated
+        run: test -s src/GGNet.Demo/wwwroot/css/app.css
 
       - name: Test
         run: dotnet test GGNet.slnx --no-build --configuration Release
@@ -61,6 +72,13 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # The demo's stylesheet is built by the pinned Tailwind binary (build/Tailwind.targets).
+      # The build downloads it on a cache miss and verifies its SHA-256 either way.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.tailwindcss
+          key: tailwindcss-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Directory.Build.props', 'build/Tailwind.targets') }}
+
       - name: Test
         run: dotnet test GGNet.slnx --configuration Release
 
@@ -82,6 +100,13 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
+
+      # The demo's stylesheet is built by the pinned Tailwind binary (build/Tailwind.targets).
+      # The build downloads it on a cache miss and verifies its SHA-256 either way.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.tailwindcss
+          key: tailwindcss-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Directory.Build.props', 'build/Tailwind.targets') }}
 
       - name: Build
         run: dotnet build GGNet.slnx --configuration Release -warnaserror

@@ -344,3 +344,6 @@ healthchecksdb
 **/*.lscache
 
 tmp
+
+# Built by `dotnet build` with the pinned Tailwind binary (build/Tailwind.targets)
+src/GGNet.Demo/wwwroot/css/app.css

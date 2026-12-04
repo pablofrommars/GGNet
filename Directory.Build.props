@@ -29,4 +29,10 @@
 		<RepositoryType>git</RepositoryType>
 	</PropertyGroup>
 
+	<PropertyGroup>
+		<!-- The one Tailwind version every stylesheet in this repository is built with. The binary
+		     and its hashes are in build/Tailwind.targets, which must be moved together with it. -->
+		<TailwindVersion>4.3.5</TailwindVersion>
+	</PropertyGroup>
+
 </Project>

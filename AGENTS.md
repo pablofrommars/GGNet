@@ -14,7 +14,7 @@ GGNet is a **grammar-of-graphics charting library** for .NET / Blazor — ggplot
 - **`src/GGNet.Headless`** — pure-SVG headless export (`AsStringAsync`/`SaveAsync`)
 - **`src/GGNet.Mcp`** — an MCP server exposing the chart-selection + composition surface (reflected from the live assembly); see [src/GGNet.Mcp/README.md](src/GGNet.Mcp/README.md)
 - **`src/GGNet.ChartSelection`** — data-shape → chart selection, driven by the embedded `chart_selection.json`
-- **`src/GGNet.Demo`** — Blazor Web App (Interactive Server, Tailwind v4) exercising the interactive surface; also the host `GGNet.E2ETests` drives
+- **`src/GGNet.Demo`** — Blazor Web App (Interactive Server, Tailwind v4) exercising the interactive surface; also the host `GGNet.E2ETests` drives. Its `wwwroot/css/app.css` is an untracked build output: `dotnet build` generates it with the pinned Tailwind standalone binary (`build/Tailwind.targets`, switched on by `Directory.Build.targets`; version in `Directory.Build.props`), with no npm
 - **Tests**: `tests/` — xUnit v3 on Microsoft.Testing.Platform v2 + AwesomeAssertions + Moq + bUnit + Verify.XunitV3. `GGNet.Headless.Tests` (goldens + pipeline), `GGNet.Components.Tests` (bUnit), `GGNet.Evals` (deterministic evals), `GGNet.E2ETests` (Playwright browser cases self-skip unless `GGNET_E2E=1`; process-output tests always run)
 - **`skills/ggnet`** — the packaged, model-facing skill for authoring charts (examples pinned to the gallery), exposed via `plugin.json` and `.codex-plugin/plugin.json`
 - **Errors**: thrown exceptions via the `GGNetException` / `GGNetUserException` / `GGNetInternalException` hierarchy — **no `Result<TError>`**
@@ -120,7 +120,7 @@ Use `rg` for text discovery such as literals, config, markup, comments, and file
 - Tabs for indentation, Allman braces with braces on all control flow, file-scoped namespaces.
 - Private fields `camelCase`, no `_` prefix, **no `this.`** — prefer primary constructors.
 - `internal` is the default; `public` is the deliberate DSL surface (which carries `///` docs).
-- `Directory.Build.props` carries shared build properties and the packable projects' NuGet metadata. **Central Package Management** lives in `Directory.Packages.props`; `PackageReference`s are versionless.
+- `Directory.Build.props` carries shared build properties, the packable projects' NuGet metadata and `TailwindVersion`; `TailwindPinTests` holds that version and the binary hashes in `build/Tailwind.targets` together. **Central Package Management** lives in `Directory.Packages.props`; `PackageReference`s are versionless.
 - Analyzer severities are tuned in `.editorconfig`; a one-off suppression is a scoped `#pragma` at the site, never a project-level `NoWarn`.
 - Production comments under `src/` carry one of four tags — `TODO: calibration`, `RUNBOOK`, `INVARIANT`, `DEVIATION` — and `CommentPolicyTests` enforces it (C# guide §12).
 - Tests carry separate `// Arrange`, `// Act`, `// Assert` section comments; AwesomeAssertions exclusively; `Moq` is a global using.

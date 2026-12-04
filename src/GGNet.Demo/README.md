@@ -9,8 +9,19 @@ harness for interactivity work and the host `tests/GGNet.E2ETests` drives.
 dotnet run --project src/GGNet.Demo
 ```
 
-`wwwroot/css/app.css` is the committed Tailwind build. After adding a utility class, regenerate it
-with `npm ci && npm run tailwind:build` from this directory.
+`wwwroot/css/app.css` is a build output and is not tracked. `dotnet build` generates it from
+`tailwind.css` with Tailwind's standalone binary (`build/Tailwind.targets`), at the version
+`TailwindVersion` names in `Directory.Build.props`; no Node or npm is involved. The first build
+downloads the binary for the build machine into `~/.tailwindcss/v<version>/` (about 85 MB), and
+every build checks its SHA-256 before running it. The stylesheet is rebuilt only when
+`tailwind.css`, a `.razor`, `.cs` or `.css` file of this project, or the pinned version changes.
+
+While authoring, `dotnet msbuild src/GGNet.Demo -t:TailwindWatch` rebuilds it on every change until
+stopped.
+
+To move to another Tailwind version, change `TailwindVersion`, replace the seven hashes in
+`build/Tailwind.targets` from that release's `sha256sums.txt`, and set `TailwindPinnedVersion` to
+match; `TailwindPinTests` and the build fail when they disagree.
 
 ## Touch pages
 

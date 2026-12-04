@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
+  <PropertyGroup>
+    <TailwindInput>tailwind.css</TailwindInput>
+    <TailwindOutput>wwwroot/css/app.css</TailwindOutput>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="../GGNet/GGNet.csproj" />
   </ItemGroup>

@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- A project opts in to the stylesheet build by declaring TailwindInput and TailwindOutput.
+       This file sits beside Directory.Build.props so it also applies when a consumer builds a
+       GGNet project from a submodule. -->
+  <Import Project="$(MSBuildThisFileDirectory)build/Tailwind.targets" Condition="'$(TailwindInput)' != ''" />
+
+</Project>
