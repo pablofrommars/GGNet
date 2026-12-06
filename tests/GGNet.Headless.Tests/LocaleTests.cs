@@ -38,6 +38,7 @@ public class LocaleTests
 		var plot = PlotContext.Build(xy, i => i.X, i => i.Y)
 			.Geom_Point()
 			.Geom_Line(xy, i => i.X, i => i.Y)
+			.Geom_Area(fillOpacity: 0.75, baseline: AreaBaseline.PanelEdge, fillOpacityBottom: 0.125)
 			.Style();
 
 		return await plot.AsStringAsync();

@@ -23,6 +23,8 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 
 	private readonly PositionAdjustment adjustment;
 
+	private double floor;
+
 	public Area(
 	  IReadOnlyList<T> source,
 	  Func<T, TX>? x,
@@ -64,6 +66,10 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 
 	public required Elements.Rectangle Aesthetic { get; set; }
 
+	public AreaBaseline Baseline { get; init; }
+
+	public double? FillOpacityBottom { get; init; }
+
 	public override bool Thinned => true;
 
 	public override void Init<T1>(Panel<T1, TX, TY> panel, Facet<T1>? facet)
@@ -83,6 +89,8 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 		}
 
 		Positions.Y = new PositionMapping<T, TY>(Selectors.Y, panel.Y);
+
+		floor = Baseline.Value is { } value && value is TY y ? panel.Y.Map(y) : 0.0;
 
 		if (OnMouseOver is null && OnMouseOut is null && Selectors.Tooltip is not null)
 		{
@@ -231,7 +239,8 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 				{
 					Fill = fill,
 					FillOpacity = Aesthetic.FillOpacity
-				}
+				},
+				FillOpacityBottom = FillOpacityBottom
 			};
 
 			Layer.Add(area);
@@ -366,7 +375,9 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 				{
 					Fill = fill,
 					FillOpacity = Aesthetic.FillOpacity
-				}
+				},
+				PanelEdge = Baseline.IsPanelEdge,
+				FillOpacityBottom = FillOpacityBottom
 			};
 
 			Layer.Add(area);
@@ -374,8 +385,9 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 			for (var j = 0; j < points.Count; j++)
 			{
 				var (x, y, item) = points[j];
+				var bottom = Baseline.IsPanelEdge ? y : floor;
 
-				area.Points.Add((x, 0, y));
+				area.Points.Add((x, bottom, y));
 
 				Interactivity(circles, item, x, y);
 
@@ -386,7 +398,7 @@ internal sealed class Area<T, TX, TY> : Geom<T, TX, TY>
 
 				if (scale.y)
 				{
-					Positions.Y.Position.Shape(Math.Min(0, y), Math.Max(0, y));
+					Positions.Y.Position.Shape(Math.Min(bottom, y), Math.Max(bottom, y));
 				}
 			}
 		}

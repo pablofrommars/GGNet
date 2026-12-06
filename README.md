@@ -56,7 +56,7 @@ var plot = PlotContext.Build(points, o => o.X, o => o.Y)
 
 Log10 positions require positive finite data, limits, and view bounds. Nonpositive values and infinities throw `GGNetUserException`; filter those rows or choose a continuous scale. Existing NaN missing-point and line-gap behavior is retained. Nonfinite position extents and view windows are rejected before tick generation.
 
-Automatic area ranges include their drawn baseline, which is zero in transformed coordinates (raw value one on a Log10 axis). Explicit limits and view windows still take precedence. Large finite numeric ranges use finite expansion and overflow-safe projection; very small, very large, or narrowly offset ranges use at most five evenly spaced major ticks. Expansion saturates at finite double endpoints. Equal view bounds receive singleton padding.
+Automatic area ranges include their drawn baseline, which is zero in transformed coordinates (raw value one on a Log10 axis). Explicit limits and view windows still take precedence. `Geom_Area(baseline:)` moves that baseline: `AreaBaseline.PanelEdge` fills from the curve to the panel's lower edge at any y range, zoomed or panned, and leaves the y scale to the data, which suits a level far from zero or one that crosses it; `AreaBaseline.At(value)` fills to a fixed y value in data units and includes it in the range. Both apply to `position: Identity`. `fillOpacityBottom:` fades the fill from `fillOpacity` at the top of the panel to that opacity at its bottom in the layer's one `fill` color; the gradient is written inside the plot's own SVG, one per panel and series, and spans the panel that holds the layer at any size. Large finite numeric ranges use finite expansion and overflow-safe projection; very small, very large, or narrowly offset ranges use at most five evenly spaced major ticks. Expansion saturates at finite double endpoints. Equal view bounds receive singleton padding.
 
 In Blazor, changing `Context`, `Width`, or `Height` requests a refresh in both interactive modes and preserves view windows when resizing. `Static` retains its initial frame. A context may be reused sequentially after headless export; use separate contexts for concurrently mounted plots.
 
@@ -314,7 +314,7 @@ Statistics run over the whole source (per group when grouped). Stats that would 
 | `Geom_Point` | `x`, `y` | `sizeBy`, `colorBy` | `size`, `color`, `opacity` | ✓ | ✓ |
 | `Geom_Line` | `x`, `y` | `colorBy`, `lineTypeBy` | `strokeWidth`, `color`, `opacity`, `lineType`, `piecewise` | ✓ | ✓ |
 | `Geom_Bar` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `strokeColor`, `strokeOpacity`, `strokeWidth`, `position`, `width`, `runs` | ✓ | ✓ |
-| `Geom_Area` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `position` | ✓ | ✓ |
+| `Geom_Area` | `x`, `y` | `fillBy` | `fill`, `fillOpacity`, `position`, `baseline`, `fillOpacityBottom` | ✓ | ✓ |
 | `Geom_Ribbon` | `x`, `ymin`, `ymax` | `fillBy` | `fill`, `fillOpacity` | ✓ | ✓ |
 | `Geom_ErrorBar` | `x`, `y`, `ymin`, `ymax` | `colorBy` | `strokeWidth`, `color`, `opacity`, `lineType`, `radius`, `position` | ✓ | ✓ |
 | `Geom_Segment` | `x`, `xend`, `y`, `yend` | — | `strokeWidth`, `color`, `opacity`, `lineType` | ✓ | ✓ |

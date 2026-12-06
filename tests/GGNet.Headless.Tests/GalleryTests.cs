@@ -391,6 +391,25 @@ public class GalleryTests
 	}
 
 	[Fact]
+	public async Task AreaGradient()
+	{
+		// Arrange
+
+		var plot = PlotContext.Build(xy, i => i.X, i => i.Y)
+			.Geom_Area(fillOpacity: 0.6, baseline: AreaBaseline.PanelEdge, fillOpacityBottom: 0.0)
+			.Geom_Line(strokeWidth: 2)
+			.Style();
+
+		// Act
+
+		var svg = await plot.AsStringAsync();
+
+		// Assert
+
+		await VerifySvg(svg);
+	}
+
+	[Fact]
 	public async Task Ribbon()
 	{
 		// Arrange

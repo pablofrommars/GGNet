@@ -95,7 +95,11 @@ internal static class ShapeExtents
 
 		for (var i = 1; i < points.Count; i++)
 		{
-			y = Segment(y, window, points[i - 1].x, points[i - 1].ymin, points[i].x, points[i].ymin);
+			if (!area.PanelEdge)
+			{
+				y = Segment(y, window, points[i - 1].x, points[i - 1].ymin, points[i].x, points[i].ymin);
+			}
+
 			y = Segment(y, window, points[i - 1].x, points[i - 1].ymax, points[i].x, points[i].ymax);
 		}
 

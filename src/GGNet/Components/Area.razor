@@ -34,7 +34,7 @@
                 ScreenCircle circle => RenderCircle(__builder, circle),
                 ScreenLine line => RenderLine(__builder, line),
                 ScreenRect rect => RenderRect(__builder, rect),
-                ScreenFill fill => RenderFill(__builder, fill),
+                ScreenFill fill => RenderFill(__builder, fill, i),
                 ScreenStroke stroke => RenderStroke(__builder, stroke),
                 ScreenPolygon polygon => RenderPolygon(__builder, polygon),
                 ScreenRule rule => RenderRule(__builder, rule),
@@ -105,8 +105,28 @@
         return true;
     }
 
-    private bool RenderFill(RenderTreeBuilder __builder, ScreenFill fill)
+    private bool RenderFill(RenderTreeBuilder __builder, ScreenFill fill, int index)
     {
+        if (fill.FillOpacityBottom is { } bottom)
+        {
+            var gradient = Clip + "-fill-" + Num(index);
+
+            @* INVARIANT: userSpaceOnUse ties the gradient to the panel, not to the
+               path's bounding box, and it sits beside its path so that both come
+               from the same composed scene and travel together under a pan preview. *@
+            <defs>
+                <linearGradient id=@gradient gradientUnits="userSpaceOnUse" x1="0" x2="0" y1=@Num(fill.Top) y2=@Num(fill.Bottom)>
+                    <stop offset="0" stop-color=@fill.Fill stop-opacity=@Num(fill.FillOpacity) />
+                    <stop offset="1" stop-color=@fill.Fill stop-opacity=@Num(bottom) />
+                </linearGradient>
+            </defs>
+            <path d=@fill.D
+                  fill="url(#@(gradient))"
+                  clip-path="url(#@(Clip))" />
+
+            return true;
+        }
+
         <path d=@fill.D
               fill=@fill.Fill
               fill-opacity=@Num(fill.FillOpacity)

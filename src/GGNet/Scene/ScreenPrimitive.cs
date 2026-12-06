@@ -46,7 +46,10 @@ internal sealed record ScreenRect(
 internal sealed record ScreenFill(
 	string D,
 	string Fill,
-	double FillOpacity);
+	double FillOpacity,
+	double? FillOpacityBottom = null,
+	double Top = 0.0,
+	double Bottom = 0.0);
 
 internal sealed record ScreenStroke(
 	string D,

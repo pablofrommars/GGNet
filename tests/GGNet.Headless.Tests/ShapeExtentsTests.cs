@@ -90,6 +90,31 @@ public class ShapeExtentsTests
 	}
 
 	[Fact]
+	public void APanelEdgeAreaContributesItsCurveOnly()
+	{
+		// Arrange
+
+		var area = new Area { Aesthetic = new(), PanelEdge = true };
+		area.Points.Add((2.0, 3.0, 3.0));
+		area.Points.Add((4.0, 6.0, 6.0));
+		var zero = new Area { Aesthetic = new() };
+		zero.Points.Add((2.0, 0.0, 3.0));
+		zero.Points.Add((4.0, 0.0, 6.0));
+
+		// Act
+
+		var fitted = ShapeExtents.VisibleY([area], window);
+		var withZero = ShapeExtents.VisibleY([zero], window);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		fitted.Should().Be((3.0, 6.0));
+		withZero.Should().Be((0.0, 6.0));
+	}
+
+	[Fact]
 	public void ReferenceLinesParticipateAndUnboundedAnnotationsDoNot()
 	{
 		// Arrange

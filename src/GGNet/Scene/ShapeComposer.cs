@@ -25,7 +25,7 @@ internal static class ShapeComposer
 					Circle circle => ComposeCircle(scene, coord, circle, circle),
 					Line line => ComposeLine(scene, coord, line, line),
 					Rectangle rectangle => ComposeRectangle(scene, coord, rectangle, rectangle),
-					Shapes.Area area => ComposeArea(scene, coord, area, cartesian && geom.Thinned, zone.X - margin, zone.X + zone.Width + margin),
+					Shapes.Area area => ComposeArea(scene, coord, zone, area, cartesian && geom.Thinned, margin, cartesian),
 					Shapes.Path path => ComposePath(scene, coord, path, cartesian && geom.Thinned, zone.X - margin, zone.X + zone.Width + margin),
 					Polygon polygon => ComposePolygon(scene, coord, polygon, polygon),
 					MultiPolygon multi => ComposeMultiPolygon(scene, coord, multi, multi),
@@ -106,12 +106,25 @@ internal static class ShapeComposer
 		return true;
 	}
 
-	private static bool ComposeArea(List<ScreenPrimitive> scene, ICoord coord, Shapes.Area area, bool thin, double left, double right)
+	private static double PanelEdge(ICoord coord, Zone zone, double margin, bool cartesian)
+	{
+		var (min, max) = coord.YRange;
+
+		return cartesian && margin > 0.0 && zone.Width > 0.0
+			? min - (max - min) * margin / zone.Width
+			: min;
+	}
+
+	private static bool ComposeArea(List<ScreenPrimitive> scene, ICoord coord, Zone zone, Shapes.Area area, bool thin, double margin, bool cartesian)
 	{
 		if (area.Points.Count == 0)
 		{
 			return true;
 		}
+
+		var left = zone.X - margin;
+		var right = zone.X + zone.Width + margin;
+		var edge = area.PanelEdge ? PanelEdge(coord, zone, margin, cartesian) : 0.0;
 
 		var sb = pool.Get();
 		try
@@ -131,7 +144,7 @@ internal static class ShapeComposer
 			for (var j = area.Points.Count - 1; j >= 0; j--)
 			{
 				var (x, ymin, _) = area.Points[j];
-				var (px, py) = coord.Project(x, ymin);
+				var (px, py) = coord.Project(x, area.PanelEdge ? edge : ymin);
 
 				thinner.Add(px, py);
 			}
@@ -140,7 +153,7 @@ internal static class ShapeComposer
 
 			sb.Append(" Z");
 
-			scene.Add(new ScreenFill(sb.ToString(), area.Aesthetic.Fill, area.Aesthetic.FillOpacity));
+			scene.Add(new ScreenFill(sb.ToString(), area.Aesthetic.Fill, area.Aesthetic.FillOpacity, area.FillOpacityBottom, zone.Y, zone.Y + zone.Height));
 		}
 		finally
 		{

@@ -16,6 +16,10 @@ internal readonly record struct Area : IShape
 
 	public required Elements.Rectangle Aesthetic { get; init; }
 
+	public bool PanelEdge { get; init; }
+
+	public double? FillOpacityBottom { get; init; }
+
 	public SortedBuffer<(double x, double ymin, double ymax)> Points { get; }
 	  = new(comparer: Comparer.Instance);
 

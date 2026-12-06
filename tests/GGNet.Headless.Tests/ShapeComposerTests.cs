@@ -86,6 +86,90 @@ public class ShapeComposerTests
 		screen.Radius.Should().Be(5);
 	}
 
+	[Theory]
+	[InlineData(0.0, 100.0)]
+	[InlineData(100.0, 200.0)]
+	[InlineData(50.0, 150.0)]
+	public void APanelEdgeAreaClosesAtTheLowerEdgeAndReachesAsFarBelowItAsThePreviewMargin(double margin, double bottom)
+	{
+		// Arrange
+
+		// The stored lower band is ignored: the edge comes from the y range the
+		// coord has when the scene is composed.
+		var area = new Shapes.Area { Aesthetic = new(), PanelEdge = true };
+
+		area.Points.Add((1.0, 5.0, 5.0));
+		area.Points.Add((2.0, 7.0, 7.0));
+
+		var geom = new FakeGeom();
+		geom.Layer.Add(area);
+
+		// Act
+
+		var scene = ShapeComposer.Compose([geom], new TestCoord(), zone, margin);
+
+		// Assert
+
+		var fill = scene[0] switch { ScreenFill v => v, var other => throw new InvalidOperationException($"expected fill, got {other}") };
+
+		fill.D.Should().Be(FormattableString.Invariant($"M 10 50 L 20 30 L 20 {bottom} L 10 {bottom} Z"));
+	}
+
+	[Fact]
+	public void APolarPanelEdgeAreaStopsAtTheLowerBoundOfTheYRange()
+	{
+		// Arrange
+
+		var area = new Shapes.Area { Aesthetic = new(), PanelEdge = true };
+
+		area.Points.Add((1.0, 5.0, 5.0));
+
+		var geom = new FakeGeom();
+		geom.Layer.Add(area);
+
+		// Act
+
+		var scene = ShapeComposer.Compose([geom], new TestCoord(), zone, margin: 100.0, cartesian: false);
+
+		// Assert
+
+		var fill = scene[0] switch { ScreenFill v => v, var other => throw new InvalidOperationException($"expected fill, got {other}") };
+
+		fill.D.Should().Be("M 10 50 L 10 100 Z");
+	}
+
+	[Theory]
+	[InlineData(null)]
+	[InlineData(0.25)]
+	public void AnAreaCarriesItsGradientOverTheZone(double? bottom)
+	{
+		// Arrange
+
+		var area = new Shapes.Area { Aesthetic = new() { Fill = "red", FillOpacity = 0.75 }, FillOpacityBottom = bottom };
+
+		area.Points.Add((1.0, 0.0, 5.0));
+
+		var geom = new FakeGeom();
+		geom.Layer.Add(area);
+		var panel = new Zone { X = 5, Y = 20, Width = 100, Height = 60 };
+
+		// Act
+
+		var scene = ShapeComposer.Compose([geom], new TestCoord(), panel);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		var fill = scene[0] switch { ScreenFill v => v, var other => throw new InvalidOperationException($"expected fill, got {other}") };
+
+		fill.Fill.Should().Be("red");
+		fill.FillOpacity.Should().Be(0.75);
+		fill.FillOpacityBottom.Should().Be(bottom);
+		fill.Top.Should().Be(20);
+		fill.Bottom.Should().Be(80);
+	}
+
 	[Fact]
 	public void PathRestartsAtGaps()
 	{

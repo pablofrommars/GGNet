@@ -54,7 +54,15 @@ Geom_Bar(x?, y?, fillBy?, events…, string fill = "#23d0fc", double fillOpacity
     // over time); events and tooltip act for a run's first sample; readings are unaffected
 
 Geom_Area(x?, y?, fillBy?, events…, string fill = "#23d0fc", double fillOpacity = 1.0,
-    PositionAdjustment position = PositionAdjustment.Identity, …)
+    PositionAdjustment position = PositionAdjustment.Identity, (bool x, bool y)? scale = null,
+    AreaBaseline baseline = default, double? fillOpacityBottom = null, …)
+    // baseline: AreaBaseline.Zero (default) fills to zero and puts zero in the y range;
+    //   AreaBaseline.PanelEdge fills to the panel's lower edge and trains y by the data only (a level
+    //   far from zero, or one that crosses it); AreaBaseline.At(value) fills to a fixed y value on a
+    //   numeric y axis. Anything but Zero needs position: Identity
+    // fillOpacityBottom: fades the fill from fillOpacity at the top of the panel to this opacity at
+    //   its bottom, in the one fill color (a CSS color or var(--…)); the gradient is emitted inside
+    //   the plot and sized to the panel. Never pass fill: "url(#…)" to a gradient defined outside
 
 Geom_Ribbon(x?, ymin?, ymax?, fillBy?, events…, fill, fillOpacity, …)   // band between ymin and ymax
 
