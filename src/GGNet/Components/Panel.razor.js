@@ -283,7 +283,7 @@ class PanelInteractivity {
     // Blazor can replace the marks group when a re-render changes the grid
     // around it; the capture group survives, so the target is found again.
     get #marks() {
-        if (!this.#target.isConnected) {
+        if (!this.#target?.isConnected) {
             this.#target = this.#capture.querySelector('[data-ggnet-pan]') ?? this.#target;
         }
 
@@ -1230,7 +1230,7 @@ class PanelInteractivity {
 
     #clearPan() {
         this.#panPreview = false;
-        this.#marks.removeAttribute('transform');
+        this.#marks?.removeAttribute('transform');
         this.#clearContext();
         this.#panObserver?.disconnect();
         this.#panObserver = null;
