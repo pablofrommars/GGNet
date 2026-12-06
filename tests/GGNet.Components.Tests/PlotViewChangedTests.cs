@@ -239,6 +239,23 @@ public class PlotViewChangedTests : BunitContext
 			new ViewChange<double, double>(ViewChangeCause.Reset, null, null));
 	}
 
+	[Fact]
+	public async Task TheResetGestureReportsAResetWhenTheWindowIsAlreadyWhole()
+	{
+		// Arrange
+
+		var cut = Render(PointPlot(), new InteractivityOptions());
+
+		// Act
+
+		await cut.Find("g[style*='user-select']").DoubleClickAsync(new());
+
+		// Assert
+
+		changes.Should().ContainSingle().Which.Should().Be(
+			new ViewChange<double, double>(ViewChangeCause.Reset, null, null));
+	}
+
 	private sealed record Timed(NodaTime.Instant Ts, double Value);
 
 	[Fact]

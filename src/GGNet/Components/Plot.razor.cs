@@ -29,7 +29,7 @@ public partial class Plot<T, TX, TY> : ComponentBase, IPlot, IPlotRendering, IAs
 	[Parameter]
 	public InteractivityOptions? Interactivity { get; init; }
 
-	/// <summary>Raised once after each committed change of the view window: a wheel zoom, a finished drag pan, the reset gesture, or a host command. A drag preview raises nothing until it commits. The argument carries the cause and both windows in data units.</summary>
+	/// <summary>Raised once after each committed change of the view window: a wheel zoom, a finished drag pan, the reset gesture, or a host command. A drag preview raises nothing until it commits. The reset gesture is raised even when the window is already whole, so a host can clear its own state on it. The argument carries the cause and both windows in data units.</summary>
 	[Parameter]
 	public EventCallback<ViewChange<TX, TY>> ViewChanged { get; init; }
 
@@ -653,7 +653,7 @@ public partial class Plot<T, TX, TY> : ComponentBase, IPlot, IPlotRendering, IAs
 	{
 		var view = (Context.Positions.X.View, Context.Positions.Y.View);
 
-		if (view.Equals(reportedView))
+		if (cause != ViewChangeCause.Reset && view.Equals(reportedView))
 		{
 			return Task.CompletedTask;
 		}

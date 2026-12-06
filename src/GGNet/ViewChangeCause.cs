@@ -9,6 +9,6 @@ public enum ViewChangeCause
 	/// <summary>Host code: <c>ZoomToXAsync</c>, <c>ZoomToYAsync</c>, <c>ResetViewAsync</c>, <c>ShowLastAsync</c>, or a window set on the context and then refreshed.</summary>
 	HostCommand,
 
-	/// <summary>The reset gesture on the chart: a double click or double tap.</summary>
+	/// <summary>The reset gesture on the chart: a double click or double tap. Reported even when the window was already whole.</summary>
 	Reset
 }
