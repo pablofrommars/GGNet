@@ -56,6 +56,6 @@
 			<circle cx="0" cy="0" r="5" class="" stroke-width="0.71" stroke="#23d0fc" stroke-opacity="1" fill="#23d0fc" fill-opacity="1" />
 		</g>
 		<line x1="14" y1="668.5785123966941" x2="720" y2="163.12396694214883" stroke-width="1.07" stroke="#23d0fc" stroke-opacity="1" stroke-dasharray="1 0" clip-path="url(#ggID)" />
-		<text transform="translate(684.7, 185.3966942148761) rotate(-0.621344882443511rad)" class="pointer-events-none" fill="#23d0fc" fill-opacity="1" text-anchor="end" font-size="0.75em" font-weight="normal" font-style="normal" clip-path="url(#ggID)">trend</text>
+		<text transform="translate(684.7, 185.3966942148761) rotate(-35.60043938606546)" class="pointer-events-none" fill="#23d0fc" fill-opacity="1" text-anchor="end" font-size="0.75em" font-weight="normal" font-style="normal">trend</text>
 	</g>
 </svg>

@@ -13,10 +13,11 @@
     {
         var scene = ShapeComposer.Compose(Panel.Geoms, Coord, Zone, Margin, Panel.Data.CoordSystem == CoordSystem.Cartesian);
 
-        @* One scene-level clip: circles position via a wrapper transform, so a
-           per-circle clip-path would shift with each mark — the group clips
-           them in panel space. A no-op for the other primitives, which already
-           clip to the same region individually. *@
+        @* INVARIANT: one scene-level clip. Circles position via a wrapper transform
+           and labels via their own, and a clip-path on a transformed element is
+           read in its translated space: it would move with each mark and cut a
+           label off. The group clips them in panel space. A no-op for the other
+           primitives, which already clip to the same region individually. *@
         <g clip-path="url(#@(Clip))" data-ggnet-marks-frame=@((Coord as Panel<T, TX, TY>)?.TouchFrame)
            data-ggnet-view=@((Coord as Panel<T, TX, TY>)?.TouchView) data-ggnet-commit=@((Coord as Panel<T, TX, TY>)?.TouchCommit)>
             @{ RenderScene(__builder, scene); }
@@ -188,8 +189,7 @@
                   text-anchor=@text.Anchor
                   font-size=@text.FontSize
                   font-weight=@text.FontWeight
-                  font-style=@text.FontStyle
-                  clip-path="url(#@(Clip))">
+                  font-style=@text.FontStyle>
                 @text.Value
             </text></text>
 
@@ -206,8 +206,7 @@
                   font-size=@label.FontSize
                   font-weight=@label.FontWeight
                   font-style=@label.FontStyle
-                  transform=@label.Transform
-                  clip-path="url(#@(Clip))">
+                  transform=@label.Transform>
                 @label.Value
             </text></text>
 
@@ -224,8 +223,7 @@
                   text-anchor=@label.Anchor
                   font-size=@label.FontSize
                   font-weight=@label.FontWeight
-                  font-style=@label.FontStyle
-                  clip-path="url(#@(Clip))">
+                  font-style=@label.FontStyle>
                 @label.Value
             </text></text>
 

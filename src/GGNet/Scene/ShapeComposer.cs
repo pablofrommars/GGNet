@@ -313,12 +313,17 @@ internal static class ShapeComposer
 		return true;
 	}
 
+	// INVARIANT: SVG's own transform syntax, unitless numbers and angles in degrees. A browser drops the
+	// whole attribute when it meets a CSS unit (deg, rad, px), and the label is drawn at the panel's origin.
+	private static string LabelTransform(double x, double y, double degrees)
+		=> string.Create(CultureInfo.InvariantCulture, $"translate({x}, {y}) rotate({degrees})");
+
 	private static bool ComposeText(List<ScreenPrimitive> scene, ICoord coord, Text text)
 	{
 		var (px, py) = coord.Project(text.X, text.Y);
 
 		scene.Add(new ScreenText(
-			string.Create(CultureInfo.InvariantCulture, $"translate({px}, {py}) rotate({text.Aesthetic.Angle}deg)"),
+			LabelTransform(px, py, text.Aesthetic.Angle),
 			text.Aesthetic.Color,
 			text.Aesthetic.Anchor.Render(),
 			text.Aesthetic.FontSize,
@@ -373,7 +378,7 @@ internal static class ShapeComposer
 			vline.Text.FontSize,
 			vline.Text.FontWeight,
 			vline.Text.FontStyle,
-			string.Create(CultureInfo.InvariantCulture, $"translate({x}px, {y}px) rotate({angle}deg)"),
+			LabelTransform(x, y, angle),
 			vline.Label));
 
 		return true;
@@ -582,7 +587,7 @@ internal static class ShapeComposer
 		}
 
 		scene.Add(new ScreenAngledLabel(
-			string.Create(CultureInfo.InvariantCulture, $"translate({x}, {y}) rotate({-angle}rad)"),
+			LabelTransform(x, y, -angle * 180.0 / Math.PI),
 			abline.Text.Color,
 			abline.Text.Opacity,
 			abline.Text.Anchor.Render(),

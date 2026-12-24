@@ -79,6 +79,14 @@ and use two fingers on the first chart to pan and pinch the time window; a third
 vertical drag inside the plot does nothing under the default `Owned` policy. A tap on a gravity mark
 must leave both click counters at zero.
 
+## Annotations page
+
+`/annotations` draws the labels of the four annotation geoms on the sample readings, in a plot
+without `Interactivity` and in one with `Pan`: a `Geom_Text` label beside a highlighted reading,
+a `Geom_VLine` label rotated along its line, a `Geom_HLine` label above its line at the right and
+a `Geom_ABLine` label along its slope. Every label must stand where its data puts it and show
+whole. `AnnotationLabelTests` measures both plots in the browser suite.
+
 ## Standalone deployment to a touch device
 
 The demo runs as an ordinary user process from its own directory; it needs no SDK on the device,

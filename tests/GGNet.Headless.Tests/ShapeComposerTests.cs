@@ -244,7 +244,7 @@ public class ShapeComposerTests
 
 		var label = scene[1] switch { ScreenLabel v => v, var other => throw new InvalidOperationException($"expected label, got {other}") };
 
-		label.Transform.Should().Be("translate(43px, 2.5px) rotate(90deg)");
+		label.Transform.Should().Be("translate(43, 2.5) rotate(90)");
 		label.Anchor.Should().Be("start");
 	}
 

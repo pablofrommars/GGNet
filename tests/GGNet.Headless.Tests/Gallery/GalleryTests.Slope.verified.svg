@@ -52,8 +52,8 @@
 		<g transform="translate(629.5619834710743, 227.45454545454538)">
 			<circle cx="0" cy="0" r="5" class="" stroke-width="0.71" stroke="#23d0fc" stroke-opacity="1" fill="#23d0fc" fill-opacity="1" />
 		</g>
-		<text class="pointer-events-none" transform="translate(687.909090909091, 151.63636363636357) rotate(0deg)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal" clip-path="url(#ggID)">A</text>
-		<text class="pointer-events-none" transform="translate(687.909090909091, 404.3636363636363) rotate(0deg)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal" clip-path="url(#ggID)">B</text>
-		<text class="pointer-events-none" transform="translate(687.909090909091, 227.45454545454538) rotate(0deg)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal" clip-path="url(#ggID)">C</text>
+		<text class="pointer-events-none" transform="translate(687.909090909091, 151.63636363636357) rotate(0)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal">A</text>
+		<text class="pointer-events-none" transform="translate(687.909090909091, 404.3636363636363) rotate(0)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal">B</text>
+		<text class="pointer-events-none" transform="translate(687.909090909091, 227.45454545454538) rotate(0)" fill="#23d0fc" text-anchor="start" font-size="1em" font-weight="normal" font-style="normal">C</text>
 	</g>
 </svg>
