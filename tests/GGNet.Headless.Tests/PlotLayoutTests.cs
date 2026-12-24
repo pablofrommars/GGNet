@@ -139,13 +139,15 @@ public class PlotLayoutTests
 		(int rows, int cols)? n = null,
 		double strip = 0,
 		(double width, double height)? axis = null,
-		(bool x, bool y)? axisVisibility = null)
+		(bool x, bool y)? axisVisibility = null,
+		bool carveAxes = true)
 		=> new(
 			Wrapper: new Zone { X = 10, Y = 20, Width = 700, Height = 500 },
 			N: n ?? (1, 1),
 			Strip: strip,
 			Axis: axis ?? (0, 0),
 			AxisVisibility: axisVisibility ?? (true, true),
+			CarveAxes: carveAxes,
 			AxisTitles: (0, 0),
 			AxisTitlesVisibility: (false, false),
 			HasXLab: false,
@@ -197,7 +199,7 @@ public class PlotLayoutTests
 		// Arrange
 
 		// Shared axes (not free): the y-axis band belongs to column 0, the
-		// x-axis band to the last row.
+		// x-axis band, with the margins the panel carves around the axis text, to the last row.
 		var style = Style.Default();
 		var axis = (width: 30.0, height: 12.0);
 
@@ -214,7 +216,112 @@ public class PlotLayoutTests
 		using var _ = new AssertionScope();
 
 		(zones[0].Width - zones[1].Width).Should().Be(30.0);
-		(zones[2].Height - zones[0].Height).Should().Be(12.0);
+		(zones[2].Height - zones[0].Height).Should().Be(style.Axis.Text.X.Margin.Top + 12.0 + style.Axis.Text.X.Margin.Bottom);
+	}
+
+	[Fact]
+	public void UncarvedAxesLeaveTheRowsTheirShares()
+	{
+		// Arrange
+
+		var style = Style.Default();
+		var h = (500 - style.Panel.Spacing.Y) / 2.0;
+
+		// Act
+
+		var zones = PlotLayout.Subdivide(Subdivision(style: style, n: (2, 1), axisVisibility: (false, false), carveAxes: false), [
+			(0, 0, 1.0, 0.5),
+			(1, 0, 1.0, 0.5)
+		]);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		zones[0].Height.Should().Be(h);
+		zones[1].Height.Should().Be(h);
+	}
+
+	[Theory]
+	[InlineData(5.0, 3.0, 2.0)]
+	[InlineData(5.0, 3.0)]
+	public void SharedXColumnKeepsEveryPlotAreaInProportion(params double[] shares)
+	{
+		// Arrange — one column sharing its x axis, the axis shown on the last row only, as a
+		// plot of several .Panel(…) calls lays it out
+
+		var style = Style.Default();
+		var axis = (width: 30.0, height: 12.0);
+		var sum = shares.Sum();
+		var rows = shares.Length;
+		var panels = shares.Select((share, row) => (row, 0, 1.0, share / sum)).ToArray();
+
+		// Act
+
+		var zones = PlotLayout.Subdivide(Subdivision(style: style, n: (rows, 1), axis: axis, axisVisibility: (false, false)), panels);
+
+		var areas = zones.Select((zone, row) => PanelLayout.Compute(new(
+			Outer: zone,
+			XStripText: null,
+			YStripText: null,
+			XAxis: row == rows - 1,
+			YAxis: true,
+			CarveAxes: true,
+			AxisWidth: axis.width,
+			AxisHeight: axis.height,
+			YLabWidth: 0,
+			XLabHeight: 0,
+			HasXTitles: false,
+			HasYTitles: false,
+			Style: style)).Area.Height).ToArray();
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		var total = areas.Sum();
+
+		for (var row = 0; row < rows; row++)
+		{
+			areas[row].Should().BeApproximately(shares[row] / sum * total, 1e-9, "row {0} keeps its share", row);
+		}
+	}
+
+	[Fact]
+	public void SinglePanelWithASharedAxisFillsTheWrapper()
+	{
+		// Arrange
+
+		// Act
+
+		var zones = PlotLayout.Subdivide(Subdivision(axis: (30, 12), axisVisibility: (false, false)), [(0, 0, 1.0, 1.0)]);
+
+		// Assert
+
+		zones.Should().Equal(new Zone { X = 10, Y = 20, Width = 700, Height = 500 });
+	}
+
+	[Fact]
+	public void FreeXAxisLeavesTheRowsTheirShares()
+	{
+		// Arrange
+
+		var style = Style.Default();
+		var h = (500 - style.Panel.Spacing.Y) / 2.0;
+
+		// Act
+
+		var zones = PlotLayout.Subdivide(Subdivision(style: style, n: (2, 1), axis: (30, 12), axisVisibility: (true, true)), [
+			(0, 0, 1.0, 0.5),
+			(1, 0, 1.0, 0.5)
+		]);
+
+		// Assert
+
+		using var _ = new AssertionScope();
+
+		zones[0].Should().Be(new Zone { X = 10, Y = 20, Width = 700, Height = h });
+		zones[1].Should().Be(new Zone { X = 10, Y = 20 + h + style.Panel.Spacing.Y, Width = 700, Height = h });
 	}
 
 	[Fact]

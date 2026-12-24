@@ -139,6 +139,7 @@ internal static class PlotLayout
 		double Strip,
 		(double width, double height) Axis,
 		(bool x, bool y) AxisVisibility,
+		bool CarveAxes,
 		(double x, double y) AxisTitles,
 		(bool x, bool y) AxisTitlesVisibility,
 		bool HasXLab,
@@ -160,9 +161,13 @@ internal static class PlotLayout
 
 		var height = wrapper.Height - inputs.Strip - (inputs.N.rows - 1.0) * style.Panel.Spacing.Y;
 
+		var xAxisBand = inputs.CarveAxes
+			? style.Axis.Text.X.Margin.Top + inputs.Axis.height + style.Axis.Text.X.Margin.Bottom
+			: 0.0;
+
 		if (!inputs.AxisVisibility.x)
 		{
-			height -= inputs.Axis.height;
+			height -= xAxisBand;
 		}
 
 		if (!inputs.AxisTitlesVisibility.x && inputs.HasXLab)
@@ -199,7 +204,7 @@ internal static class PlotLayout
 			{
 				if (!inputs.AxisVisibility.x)
 				{
-					h += inputs.Axis.height;
+					h += xAxisBand;
 				}
 
 				if (!inputs.AxisTitlesVisibility.x && inputs.HasXLab)
