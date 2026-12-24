@@ -2,7 +2,7 @@ using Microsoft.JSInterop;
 
 namespace GGNet.Components;
 
-internal sealed record PanelInteropOptions(bool Pan, bool PanX, bool PanY, bool Tooltip, bool Crosshair, string? Group = null, bool SharedX = false, bool SharedY = false, string? Cursor = null, bool CursorContinuous = false, TouchInteractionOptions? Touch = null)
+internal sealed record PanelInteropOptions(bool Pan, bool PanX, bool PanY, bool Tooltip, bool Crosshair, string? Group = null, bool SharedX = false, bool SharedY = false, string? Cursor = null, bool CursorContinuous = false, TouchInteractionOptions? Touch = null, string? View = null)
 {
 	public static PanelInteropOptions Create(InteractivityOptions options)
 		=> new(options.Pan,
@@ -30,6 +30,30 @@ internal sealed class PanelInterop(IJSRuntime runtime) : IAsyncDisposable
 	internal const string SharedCursor = "shared";
 	internal const string LocalCursor = "local";
 	internal const string DisposeMethod = "dispose";
+	internal const string ViewSourceMethod = "viewSource";
+
+	internal static async ValueTask<PlotViewSource?> ViewSourceAsync(IJSRuntime runtime, string plot, CancellationToken token)
+	{
+		IJSObjectReference? acquired = null;
+
+		try
+		{
+			acquired = await runtime.InvokeAsync<IJSObjectReference>("import", token, ModulePath);
+
+			return new PlotViewSource(await acquired.InvokeAsync<IJSObjectReference>(ViewSourceMethod, token, plot));
+		}
+		catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException or TaskCanceledException)
+		{
+			return null;
+		}
+		finally
+		{
+			if (acquired is not null)
+			{
+				await ReleaseAsync(acquired, null);
+			}
+		}
+	}
 
 	private IJSObjectReference? module;
 	private string? id;

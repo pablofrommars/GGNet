@@ -69,6 +69,7 @@ class PanelInteractivity {
     #labelResizeObserver = null;
     #labelKey = null;
     #contextPreview = null;
+    #touchShown = null;
 
     constructor(capture, target, dotNetRef, options) {
         this.#capture = capture;
@@ -1211,6 +1212,8 @@ class PanelInteractivity {
         this.#panPreview = true;
         this.#marks.setAttribute('transform', transform);
         this.#panShift = dx;
+        this.#touchShown = null;
+        viewChanged(this.#options.view);
         this.#previewContext(1, dx, dy);
 
         // The cursor is rendered ahead of the marks, in a frame of its own:
@@ -1231,6 +1234,8 @@ class PanelInteractivity {
     #clearPan() {
         this.#panPreview = false;
         this.#marks?.removeAttribute('transform');
+        this.#touchShown = null;
+        viewChanged(this.#options.view);
         this.#clearContext();
         this.#panObserver?.disconnect();
         this.#panObserver = null;
@@ -1388,6 +1393,8 @@ class PanelInteractivity {
                 this.#marks.removeAttribute('transform');
                 this.#clearContext();
             }
+            this.#touchShown = null;
+            viewChanged(this.#options.view);
             this.#placeCursor(this.#cursorState());
             return;
         }
@@ -1395,6 +1402,8 @@ class PanelInteractivity {
         const offset = (rendered.min - view.min) / (view.max - view.min);
         const dx = area.x * (1 - scale) + offset * area.width;
         this.#marks.setAttribute('transform', `translate(${dx}, 0) scale(${scale}, 1)`);
+        this.#touchShown = { min: view.min, max: view.max };
+        viewChanged(this.#options.view);
         this.#previewContext(scale, dx, 0);
         this.#placeCursor(this.#cursorState());
     }
@@ -1431,6 +1440,26 @@ class PanelInteractivity {
         const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(navigation.inverse);
         navigation.to = point.x;
         this.#touchCoordinator.previewNavigation(navigation);
+    }
+
+    get viewKey() { return this.#options.view ?? null; }
+    get viewCapture() { return this.#capture; }
+    viewArea() { return this.#capture.querySelector('rect.panel'); }
+
+    // The x range this panel shows: the range its marks were rendered for,
+    // moved by the preview painted over them, if any.
+    viewRange() {
+        const rendered = parseTouchView(this.#marks?.querySelector('[data-ggnet-marks-frame]')?.dataset.ggnetView);
+        if (!rendered) return null;
+        if (this.#panPreview && this.#panShift !== null) {
+            const area = this.#area();
+            if (area && area.width > 0) {
+                const shift = this.#panShift / area.width * (rendered.max - rendered.min);
+                return { min: rendered.min - shift, max: rendered.max - shift, preview: true };
+            }
+        }
+        if (this.#touchShown) return { ...this.#touchShown, preview: true };
+        return { min: rendered.min, max: rendered.max, preview: false };
     }
 
     // The pan is dropped first: it repaints the cursor and the root's
@@ -2040,6 +2069,175 @@ function pumpCursor(state) {
     });
 }
 
+// A plot's view, published to a host's script: the x range its first panel
+// shows, whether that is a gesture's preview, and the plot areas of its
+// panels. The state of a plot exists only while one of its subscriptions does,
+// and so do its observers; for a plot nobody follows, a change costs a lookup.
+const views = new Map();
+const areaIds = new WeakMap();
+let nextAreaId = 0;
+
+function viewChanged(key) {
+    if (key != null) views.get(key)?.schedule();
+}
+
+function areaId(area) {
+    let id = areaIds.get(area);
+    if (id === undefined) {
+        id = ++nextAreaId;
+        areaIds.set(area, id);
+    }
+    return id;
+}
+
+class ViewState {
+    constructor(key) {
+        this.key = key;
+        this.subscriptions = new Set();
+        this.observers = new Map();
+        this.queued = false;
+    }
+
+    members() {
+        return [...panels.values()].filter(panel => panel.viewKey === this.key);
+    }
+
+    // The panels in the order they are drawn, which is the order of the plot's panels.
+    shown() {
+        return this.members()
+            .filter(panel => panel.viewCapture.isConnected)
+            .sort((a, b) => a.viewCapture.compareDocumentPosition(b.viewCapture) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    }
+
+    watch() {
+        const members = new Set(this.members());
+        for (const [panel, observer] of this.observers) {
+            if (!members.has(panel)) {
+                observer.disconnect();
+                this.observers.delete(panel);
+            }
+        }
+        for (const panel of members) {
+            if (this.observers.has(panel)) continue;
+            const observer = new MutationObserver(() => this.schedule());
+            observer.observe(panel.viewCapture, { subtree: true, childList: true, attributes: true,
+                attributeFilter: ['data-ggnet-frame', 'data-ggnet-marks-frame', 'data-ggnet-view'] });
+            this.observers.set(panel, observer);
+        }
+    }
+
+    // A rendered frame of any panel is a call even when the range stays: its
+    // frame stamp is part of what a subscriber last saw.
+    read() {
+        const shown = this.shown();
+        const range = shown[0]?.viewRange();
+        if (!range) return { view: null, stamp: 'none' };
+        const areas = shown.map(panel => panel.viewArea()).filter(area => area);
+        const stamp = [range.min, range.max, range.preview, areas.map(areaId).join(','),
+            shown.map(panel => panel.viewCapture.dataset.ggnetFrame).join(',')].join('|');
+        return { view: { x: { min: range.min, max: range.max }, preview: range.preview, areas }, stamp };
+    }
+
+    // Delivered before the frame is painted: a microtask after the gesture
+    // event or the mutation, once for every change it made.
+    schedule() {
+        if (this.queued) return;
+        this.queued = true;
+        queueMicrotask(() => {
+            this.queued = false;
+            this.deliver();
+        });
+    }
+
+    deliver() {
+        if (this.subscriptions.size === 0) return;
+        this.watch();
+        const { view, stamp } = this.read();
+        for (const subscription of [...this.subscriptions]) {
+            if (this.subscriptions.has(subscription)) subscription.receive(view, stamp);
+        }
+    }
+
+    add(subscription) {
+        this.subscriptions.add(subscription);
+        this.watch();
+        const { view, stamp } = this.read();
+        subscription.receive(view, stamp);
+    }
+
+    remove(subscription) {
+        this.subscriptions.delete(subscription);
+        if (this.subscriptions.size > 0) return;
+        for (const observer of this.observers.values()) observer.disconnect();
+        this.observers.clear();
+        if (views.get(this.key) === this) views.delete(this.key);
+    }
+}
+
+class ViewSubscription {
+    #state;
+    #callback;
+    #source;
+    #stamp = null;
+
+    constructor(state, callback, source) {
+        this.#state = state;
+        this.#callback = callback;
+        this.#source = source;
+    }
+
+    receive(view, stamp) {
+        if (stamp === this.#stamp) return;
+        this.#stamp = stamp;
+        try {
+            this.#callback(view);
+        } catch (error) {
+            reportError(error);
+        }
+    }
+
+    dispose() {
+        if (!this.#state) return;
+        this.#state.remove(this);
+        this.#source.forget(this);
+        this.#state = null;
+    }
+}
+
+class ViewSource {
+    #key;
+    #subscriptions = new Set();
+
+    constructor(key) {
+        this.#key = key;
+    }
+
+    subscribe(callback) {
+        if (typeof callback !== 'function') throw new TypeError('subscribe takes a function');
+        let state = views.get(this.#key);
+        if (!state) {
+            state = new ViewState(this.#key);
+            views.set(this.#key, state);
+        }
+        const subscription = new ViewSubscription(state, callback, this);
+        this.#subscriptions.add(subscription);
+        state.add(subscription);
+        return subscription;
+    }
+
+    forget(subscription) {
+        this.#subscriptions.delete(subscription);
+    }
+
+    dispose() {
+        for (const subscription of [...this.#subscriptions]) subscription.dispose();
+    }
+}
+
+export function viewSource(key) {
+    return new ViewSource(key);
+}
+
 export function initialize(id, capture, target, dotNetRef, options) {
     dispose(id);
 
@@ -2047,6 +2245,7 @@ export function initialize(id, capture, target, dotNetRef, options) {
     panel.start();
 
     panels.set(id, panel);
+    viewChanged(panel.viewKey);
 }
 
 export function showTooltip(id, element) {
@@ -2054,6 +2253,8 @@ export function showTooltip(id, element) {
 }
 
 export function dispose(id) {
-    panels.get(id)?.dispose();
+    const panel = panels.get(id);
+    panel?.dispose();
     panels.delete(id);
+    viewChanged(panel?.viewKey);
 }

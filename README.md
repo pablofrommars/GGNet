@@ -107,6 +107,56 @@ Things to keep in mind when several plots share a page:
 
 The demo's `/overview-detail` page is a working example.
 
+### Following the view from a script
+
+`Plot.ViewChanged` reports committed windows to .NET. A page whose own HTML must line up with the chart while a finger or the mouse moves it (a row of marks above the time axis, guide lines over the plot) needs the range on show at every frame, in the browser. The plot's view source gives it, as a subscription; the page reads nothing of GGNet's markup.
+
+`context.ViewSourceAsync(runtime)` returns a `PlotViewSource` (null when the circuit is gone). Hand its `Reference` to your own script; dispose the `PlotViewSource` when the page goes, which ends every subscription made through it.
+
+```csharp
+source = await context.ViewSourceAsync(JS);
+if (source is not null)
+{
+	await module.InvokeVoidAsync("follow", element, source.Reference);
+}
+
+// in DisposeAsync
+if (source is not null)
+{
+	await source.DisposeAsync();
+}
+```
+
+```js
+export function follow(element, source) {
+    const subscription = source.subscribe(view => {
+        if (!view) return;                       // no rendered panel yet
+        const area = view.areas[0].getBoundingClientRect();
+        const x = t => area.left + (t - view.x.min) / (view.x.max - view.x.min) * area.width;
+        element.style.left = `${x(start) - area.left}px`;
+    });
+    // subscription.dispose() ends it; source.dispose() ends every subscription made through the source
+}
+```
+
+The callback receives a view, or `null` while the plot has no rendered panel:
+
+- `x` — `{ min, max }`, the x range on show across the plot area's width: the gesture's preview while one is painted, else the range of the rendered frame. On an `Instant` axis, Unix milliseconds; on a numeric axis, the scale's numbers, which on `Scale_X_Log10` are the log10 values. On `LocalDate`, `LocalDateTime` and discrete axes the numbers are the scale's internal positions and are not part of the contract.
+- `preview` — `true` while the range is a gesture's preview (a mouse or pen drag, a one-finger pan, a pinch) that no rendered frame shows yet, until the frame of its commit arrives.
+- `areas` — the plot-area elements of the plot's panels, in panel order, for `getBoundingClientRect()`. `x` is the first panel's range; a panel with an x scale of its own (`freeX` facets) is not covered.
+
+When it is called:
+
+- at once, inside `subscribe`, with the current view;
+- before the browser paints each preview frame of a gesture, and each frame the server renders (a commit, a reset, a host command, new data), from the subscription's own observer: GGNet observes the plot only while a subscription exists;
+- when the plot's panels are created or replaced, so a source asked for before the plot rendered, or a `Plot` re-created over the same `Context`, keeps delivering. The source belongs to the context, not to an element.
+
+It needs an interactive plot whose `Interactivity` has `Pan` or enabled touch, on a horizontal x axis. A flipped or polar plot, or one without those options, publishes `null`.
+
+Not promised: a call when the plot only moves or resizes on the page (measure `areas` again on your own resize and transition events); that two calls differ; the y range.
+
+The demo's `/view-source` page is a working example.
+
 ### Crosshair and readout
 
 `Interactivity = new() { Crosshair = true }` gives an interactive plot one inspected x position, drawn as a line with its x label in every panel that shares the x scale. A mouse moves it by hovering and pins it with a click; a finger pins it with a tap and enters inspection after holding for 400 ms within 10 screen pixels, then scrubs and pins on release. Active touch interaction owns the plot area by default; `TouchOwnership.ScrollY` permits native vertical scrolling. Left and Right step between sample times and Escape clears. A pin is a data value: it survives new data, resizing, view changes and a new `Context`, and only Escape, `ClearInspectionAsync` or the host end it.

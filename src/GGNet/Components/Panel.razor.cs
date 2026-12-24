@@ -583,7 +583,8 @@ public partial class Panel<T, TX, TY> : ComponentBase, ICoord, IPanel, IAsyncDis
 			SharedY = Plot.Context.Positions.Y.Scales.Count == 1,
 			Touch = Plot.TouchOptions,
 			Cursor = !options.Crosshair ? null : SharesCursor ? PanelInterop.SharedCursor : PanelInterop.LocalCursor,
-			CursorContinuous = options.Crosshair && SharesCursor && xscale.InvertsExactly
+			CursorContinuous = options.Crosshair && SharesCursor && xscale.InvertsExactly,
+			View = Plot.StampsFrames && !Plot.Context.Flip ? Plot.Id : null
 		};
 
 	private async ValueTask GlueTooltipAsync(ElementReference element)

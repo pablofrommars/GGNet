@@ -26,6 +26,32 @@ public class PublicApiTests
 		await Verifier.Verify(manifest, extension: "txt");
 	}
 
+	// The view source is a script contract as much as a type: its members are pinned here, not only its name.
+	[Fact]
+	public void TheViewSourceSurface()
+	{
+		// Arrange
+
+		var context = typeof(PlotContext<,,>);
+		var source = typeof(PlotViewSource);
+
+		// Act
+
+		var members = context.GetMethods().Where(method => method.Name == nameof(PlotContext<int, double, double>.ViewSourceAsync))
+			.Concat<MemberInfo>(source.GetMembers(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+			.Select(member => member.ToString())
+			.Order(StringComparer.Ordinal);
+
+		// Assert
+
+		members.Should().Equal(
+			"Microsoft.JSInterop.IJSObjectReference Reference",
+			"Microsoft.JSInterop.IJSObjectReference get_Reference()",
+			"System.Threading.Tasks.ValueTask DisposeAsync()",
+			"System.Threading.Tasks.ValueTask`1[GGNet.PlotViewSource] ViewSourceAsync(Microsoft.JSInterop.IJSRuntime, System.Threading.CancellationToken)",
+			"Void .ctor(Microsoft.JSInterop.IJSObjectReference)");
+	}
+
 	[Fact]
 	public async Task Headless()
 	{

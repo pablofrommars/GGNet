@@ -46,6 +46,7 @@ GGNet.PanelActivation
 GGNet.PanelFactory`3
 GGNet.PlotContext
 GGNet.PlotContext`3
+GGNet.PlotViewSource
 GGNet.PolarOptions
 GGNet.PolarRingType
 GGNet.Position

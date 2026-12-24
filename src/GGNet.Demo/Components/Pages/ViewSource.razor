@@ -1,0 +1,31 @@
+@page "/view-source"
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+
+<PageTitle>View source — GGNet Demo</PageTitle>
+
+<h1 class="text-2xl font-semibold">View source</h1>
+
+<p class="mt-2 max-w-prose text-gray-600">
+    A page's own script follows the x range the plot shows: drag with a mouse or one finger, pinch with two,
+    double-click to reset. The readout below is written by this page's script from the plot's view source,
+    on every preview frame of a gesture and every rendered frame; it reads nothing of the chart's markup.
+    Re-create the plot to replace its elements over the same context; stop to end the subscription from the script,
+    or dispose the source in .NET to end every subscription made through it.
+</p>
+
+<div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-gray-600">
+    <span>x <b data-qa="view" @ref=readout>—</b></span>
+    <span>calls <b data-qa="calls">0</b></span>
+    <span>areas <b data-qa="areas">0</b></span>
+</div>
+
+<div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+    <button class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100" data-qa="recreate" @onclick=@(() => version++)>Re-create the plot</button>
+    <button class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100" data-qa="stop" @onclick=StopAsync>Stop following</button>
+    <button class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100" data-qa="dispose" @onclick=DisposeSourceAsync>Dispose the source</button>
+</div>
+
+<div data-qa="plot" class="mt-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <Plot @key=version Context=@context RenderMode=@renderMode Interactivity=@interactivity />
+</div>
