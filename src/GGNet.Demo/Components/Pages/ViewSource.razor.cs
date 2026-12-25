@@ -12,7 +12,11 @@ public partial class ViewSource
 
 	private readonly InteractivityOptions interactivity = new() { Pan = true, Touch = new() { Navigation = TouchNavigation.PanAndPinchX } };
 
+	private readonly InteractivityOptions cursorInteractivity = new() { Pan = true, Crosshair = true, Touch = new() { Navigation = TouchNavigation.PanAndPinchX, Inspect = true } };
+
 	private PlotContext<TelemetryReading, Instant, double> context = default!;
+
+	private PlotContext<TelemetryReading, Instant, double> cursorContext = default!;
 
 	private int version;
 
@@ -22,6 +26,10 @@ public partial class ViewSource
 
 	private PlotViewSource? source;
 
+	private ElementReference cursorReadout;
+
+	private PlotViewSource? cursorSource;
+
 	protected override void OnInitialized()
 	{
 		context = PlotContext.Build(Telemetry.Readings, r => r.Ts, r => r.Temperature)
@@ -29,6 +37,13 @@ public partial class ViewSource
 			.Panel(p => p.Scale_Y_Continuous().Geom_Line(color: "#dc2626").YLab("°C"), height: 0.6)
 			.Panel(p => p.Scale_Y_Continuous().Geom_Line(y: r => r.Gravity, color: "#2563eb").YLab("SG"), height: 0.4)
 			.Title("Followed by the page's script")
+			.Style();
+
+		cursorContext = PlotContext.Build(Telemetry.Readings, r => r.Ts, r => r.Temperature)
+			.Scale_X_Instant()
+			.Panel(p => p.Scale_Y_Continuous().Geom_Line(color: "#dc2626").YLab("°C"), height: 0.6)
+			.Panel(p => p.Scale_Y_Continuous().Geom_Line(y: r => r.Gravity, color: "#2563eb").YLab("SG"), height: 0.4)
+			.Title("With a crosshair")
 			.Style();
 	}
 
@@ -47,6 +62,13 @@ public partial class ViewSource
 			if (source is not null)
 			{
 				await module.InvokeVoidAsync("follow", readout, source.Reference);
+			}
+
+			cursorSource = await cursorContext.ViewSourceAsync(JS);
+
+			if (cursorSource is not null)
+			{
+				await module.InvokeVoidAsync("follow", cursorReadout, cursorSource.Reference);
 			}
 		}
 		catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException)
@@ -68,6 +90,20 @@ public partial class ViewSource
 		}
 	}
 
+	private async Task StopCursorAsync()
+	{
+		try
+		{
+			if (module is not null)
+			{
+				await module.InvokeVoidAsync("stop", cursorReadout);
+			}
+		}
+		catch (Exception e) when (e is JSDisconnectedException or TaskCanceledException)
+		{
+		}
+	}
+
 	private async Task DisposeSourceAsync()
 	{
 		if (source is not null)
@@ -81,6 +117,11 @@ public partial class ViewSource
 		GC.SuppressFinalize(this);
 
 		await DisposeSourceAsync();
+
+		if (cursorSource is not null)
+		{
+			await cursorSource.DisposeAsync();
+		}
 
 		try
 		{

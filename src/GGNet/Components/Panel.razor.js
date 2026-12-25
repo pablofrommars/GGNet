@@ -855,6 +855,7 @@ class PanelInteractivity {
     }
 
     #placeCursor(state) {
+        viewChanged(this.#options.view);
         if (this.touchPaintInspection()) return;
         const element = this.#cursorElement();
         if (!element) {
@@ -1345,6 +1346,7 @@ class PanelInteractivity {
         }
     }
     touchPaintInspection() {
+        viewChanged(this.#options.view);
         const pending = this.#touchCoordinator?.pendingInspection;
         let line = this.#capture.querySelector('[data-ggnet-provisional]');
         if (!pending) {
@@ -1460,6 +1462,29 @@ class PanelInteractivity {
         }
         if (this.#touchShown) return { ...this.#touchShown, preview: true };
         return { min: rendered.min, max: rendered.max, preview: false };
+    }
+
+    // The x value the crosshair line on show stands at, in the numbers of the
+    // range this panel shows: the provisional line of a touch press or scrub
+    // while one is drawn, else the cursor's line where it is drawn, moved by
+    // a hover, a held click or a preview or not; null while neither is shown.
+    viewCursor() {
+        if (this.#options.cursor !== 'shared') return null;
+        const range = this.viewRange();
+        const area = this.#area();
+        if (!range || !area || !(area.width > 0)) return null;
+        const provisional = this.#capture.querySelector('[data-ggnet-provisional]');
+        let x;
+        if (provisional) {
+            if (provisional.style.visibility === 'hidden') return null;
+            x = Number(provisional.getAttribute('x1'));
+        } else {
+            const element = this.#cursorElement();
+            const line = element?.querySelector('line');
+            if (!line || (element.style.visibility || element.getAttribute('visibility')) === 'hidden') return null;
+            x = Number(line.getAttribute('x1')) + (element.transform.baseVal.consolidate()?.matrix.e ?? 0);
+        }
+        return Number.isFinite(x) ? range.min + (x - area.x) / area.width * (range.max - range.min) : null;
     }
 
     // The pan is dropped first: it repaints the cursor and the root's
@@ -2070,9 +2095,10 @@ function pumpCursor(state) {
 }
 
 // A plot's view, published to a host's script: the x range its first panel
-// shows, whether that is a gesture's preview, and the plot areas of its
-// panels. The state of a plot exists only while one of its subscriptions does,
-// and so do its observers; for a plot nobody follows, a change costs a lookup.
+// shows, whether that is a gesture's preview, the plot areas of its panels
+// and the x value of the crosshair line on show. The state of a plot exists
+// only while one of its subscriptions does, and so do its observers; for a
+// plot nobody follows, a change costs a lookup.
 const views = new Map();
 const areaIds = new WeakMap();
 let nextAreaId = 0;
@@ -2121,7 +2147,7 @@ class ViewState {
             if (this.observers.has(panel)) continue;
             const observer = new MutationObserver(() => this.schedule());
             observer.observe(panel.viewCapture, { subtree: true, childList: true, attributes: true,
-                attributeFilter: ['data-ggnet-frame', 'data-ggnet-marks-frame', 'data-ggnet-view'] });
+                attributeFilter: ['data-ggnet-frame', 'data-ggnet-marks-frame', 'data-ggnet-view', 'x1', 'visibility'] });
             this.observers.set(panel, observer);
         }
     }
@@ -2133,9 +2159,14 @@ class ViewState {
         const range = shown[0]?.viewRange();
         if (!range) return { view: null, stamp: 'none' };
         const areas = shown.map(panel => panel.viewArea()).filter(area => area);
+        let cursor = null;
+        for (const panel of shown) {
+            cursor = panel.viewCursor();
+            if (cursor !== null) break;
+        }
         const stamp = [range.min, range.max, range.preview, areas.map(areaId).join(','),
-            shown.map(panel => panel.viewCapture.dataset.ggnetFrame).join(',')].join('|');
-        return { view: { x: { min: range.min, max: range.max }, preview: range.preview, areas }, stamp };
+            shown.map(panel => panel.viewCapture.dataset.ggnetFrame).join(','), cursor ?? 'none'].join('|');
+        return { view: { x: { min: range.min, max: range.max }, preview: range.preview, areas, cursor }, stamp };
     }
 
     // Delivered before the frame is painted: a microtask after the gesture

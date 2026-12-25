@@ -109,7 +109,7 @@ The demo's `/overview-detail` page is a working example.
 
 ### Following the view from a script
 
-`Plot.ViewChanged` reports committed windows to .NET. A page whose own HTML must line up with the chart while a finger or the mouse moves it (a row of marks above the time axis, guide lines over the plot) needs the range on show at every frame, in the browser. The plot's view source gives it, as a subscription; the page reads nothing of GGNet's markup.
+`Plot.ViewChanged` reports committed windows to .NET. A page whose own HTML must line up with the chart while a finger or the mouse moves it (a row of marks above the time axis, guide lines over the plot, a label beside the crosshair line) needs the range on show at every frame, in the browser. The plot's view source gives it, as a subscription; the page reads nothing of GGNet's markup.
 
 `context.ViewSourceAsync(runtime)` returns a `PlotViewSource` (null when the circuit is gone). Hand its `Reference` to your own script; dispose the `PlotViewSource` when the page goes, which ends every subscription made through it.
 
@@ -134,6 +134,8 @@ export function follow(element, source) {
         const area = view.areas[0].getBoundingClientRect();
         const x = t => area.left + (t - view.x.min) / (view.x.max - view.x.min) * area.width;
         element.style.left = `${x(start) - area.left}px`;
+        label.hidden = view.cursor === null;     // no crosshair line on show
+        if (view.cursor !== null) label.style.left = `${x(view.cursor) - area.left}px`;
     });
     // subscription.dispose() ends it; source.dispose() ends every subscription made through the source
 }
@@ -144,16 +146,18 @@ The callback receives a view, or `null` while the plot has no rendered panel:
 - `x` — `{ min, max }`, the x range on show across the plot area's width: the gesture's preview while one is painted, else the range of the rendered frame. On an `Instant` axis, Unix milliseconds; on a numeric axis, the scale's numbers, which on `Scale_X_Log10` are the log10 values. On `LocalDate`, `LocalDateTime` and discrete axes the numbers are the scale's internal positions and are not part of the contract.
 - `preview` — `true` while the range is a gesture's preview (a mouse or pen drag, a one-finger pan, a pinch) that no rendered frame shows yet, until the frame of its commit arrives.
 - `areas` — the plot-area elements of the plot's panels, in panel order, for `getBoundingClientRect()`. `x` is the first panel's range; a panel with an x scale of its own (`freeX` facets) is not covered.
+- `cursor` — the x value the crosshair line on show stands at, in `x`'s numbers, or `null` while no crosshair line is shown. It is the line as drawn: the rendered line (a pin, a hover, a key step, a host-set `Inspection`), the line a hover or a click holds ahead of the server, the provisional line of a touch press or scrub, and a pinned line riding a pan or pinch preview. Every one of them is drawn at that value's fraction of the plot area, so `area.left + (cursor - x.min) / (x.max - x.min) * area.width` places it in every state. It is `null` with nothing inspected, while the inspected value lies outside the range (the line is hidden there, never clamped), and without `Interactivity.Crosshair`. The first panel that shows a line gives it; all of them stand at the same x on a shared x scale, and a panel with an x scale of its own (`freeX` facets) is not covered.
 
 When it is called:
 
 - at once, inside `subscribe`, with the current view;
 - before the browser paints each preview frame of a gesture, and each frame the server renders (a commit, a reset, a host command, new data), from the subscription's own observer: GGNet observes the plot only while a subscription exists;
+- each time the crosshair line is placed: by the browser (a hover, a held click, a touch press or scrub, a pinned line riding a preview) or in a frame the server renders for the cursor alone, once per microtask; a subscriber is not called again while the range, `preview`, `areas`, the frames and `cursor` all stay;
 - when the plot's panels are created or replaced, so a source asked for before the plot rendered, or a `Plot` re-created over the same `Context`, keeps delivering. The source belongs to the context, not to an element.
 
 It needs an interactive plot whose `Interactivity` has `Pan` or enabled touch, on a horizontal x axis. A flipped or polar plot, or one without those options, publishes `null`.
 
-Not promised: a call when the plot only moves or resizes on the page (measure `areas` again on your own resize and transition events); that two calls differ; the y range.
+Not promised: a call when the plot only moves or resizes on the page (measure `areas` again on your own resize and transition events); that two calls differ; the y range; the crosshair's y position, whether its line is pinned, and the readings (`Plot.ReadingsChanged` carries them); a cursor value while the line is outside the range.
 
 The demo's `/view-source` page is a working example.
 
@@ -289,7 +293,11 @@ top. Zero panel spacing connects the lines. Free-X and flipped local cursors ret
 Null `Style.Cursor` preserves the legacy geometry and repeated labels. Paint remains theme CSS.
 
 Touch feedback is local: the plot root carries `data-ggnet-interaction` with `inspecting`,
-`navigating`, `pending` or `unavailable`, and removes it when settled. Provisional lines do not
+`navigating`, `pending` or `unavailable`, and removes it when settled. While a navigation preview
+stands (a touch pan or pinch, or a mouse or pen drag from its recognition, until the frame of its
+commit is rendered or the preview is dropped) the root also carries `data-ggnet-navigation`, whatever
+`data-ggnet-interaction` says, `unavailable` included: GGNet hides the cursor label and markers by
+it, and a host hides what must not stand over a preview the same way, with a containing `:has(...)`. Provisional lines do not
 carry old timestamps or sample markers. Navigation translates/scales existing grid positions and translates tick anchors with the same
 preview as the marks, without stretching tick text. Out-of-view ticks are hidden; new ticks wait
 for a matching rendered frame. Y context stays accurate against the currently drawn Y range,

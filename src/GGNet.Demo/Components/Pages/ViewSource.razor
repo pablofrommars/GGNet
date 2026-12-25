@@ -14,10 +14,10 @@
     or dispose the source in .NET to end every subscription made through it.
 </p>
 
-<div class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-gray-600">
+<div data-readout class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-gray-600">
     <span>x <b data-qa="view" @ref=readout>—</b></span>
-    <span>calls <b data-qa="calls">0</b></span>
-    <span>areas <b data-qa="areas">0</b></span>
+    <span>calls <b data-qa="calls" data-field="calls">0</b></span>
+    <span>areas <b data-qa="areas" data-field="areas">0</b></span>
 </div>
 
 <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
@@ -28,4 +28,27 @@
 
 <div data-qa="plot" class="mt-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
     <Plot @key=version Context=@context RenderMode=@renderMode Interactivity=@interactivity />
+</div>
+
+<h2 class="mt-8 text-lg font-semibold">The crosshair's cursor</h2>
+
+<p class="mt-2 max-w-prose text-gray-600">
+    With a crosshair the view also says where its line stands: hover or click with a mouse, tap, or hold and scrub with a finger;
+    Escape clears. The cursor below is the line's x in the range's numbers, or none while no line is shown, written by the same script
+    from this plot's own view source.
+</p>
+
+<div data-readout class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-xs text-gray-600">
+    <span>x <b data-qa="cursor-view" @ref=cursorReadout>—</b></span>
+    <span>cursor <b data-qa="cursor" data-field="cursor">—</b></span>
+    <span>calls <b data-qa="cursor-calls" data-field="calls">0</b></span>
+    <span>areas <b data-qa="cursor-areas" data-field="areas">0</b></span>
+</div>
+
+<div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+    <button class="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm hover:bg-gray-100" data-qa="cursor-stop" @onclick=StopCursorAsync>Stop following</button>
+</div>
+
+<div data-qa="cursor-plot" class="mt-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+    <Plot Context=@cursorContext RenderMode=@renderMode Interactivity=@cursorInteractivity />
 </div>
